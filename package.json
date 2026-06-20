@@ -60,6 +60,7 @@
     "eslint.config.ts",
     "tsconfig.json",
     "vite.config.ts",
+    ".prettierrc.json",
     "src/styles",
     "src/assets"
   ],
@@ -104,6 +105,7 @@
     "jsdom": "^30.1.1",
     "offline-geocode-city": "^1.0.2",
     "panic-overlay": "^1.0.51",
+    "prettier": "^3.8.1",
     "sharp": "^0.35.3",
     "tailwindcss": "^4.2.1",
     "typescript": "^6.0.3",
@@ -125,7 +127,6 @@
     "@types/sharp": "^0.32.0",
     "@vitest/coverage-v8": "^5.0.2",
     "globals": "^17.12.0",
-    "prettier": "^3.8.1",
     "vitest": "^5.0.2"
   },
   "overrides": {
