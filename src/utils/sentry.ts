@@ -3,11 +3,25 @@ import type { ErrorEvent } from '@sentry/browser'
 import { getHostname } from './metadata.js'
 import { getSetting, getSettings } from './settings.js'
 
-const SENSITIVE_KEY_PATTERNS = ['token', 'secret', 'password', 'credential']
+const SENSITIVE_KEY_PATTERNS = [
+  'token',
+  'secret',
+  'password',
+  'credential',
+  'apikey',
+  'api_key',
+]
+
+// Matches keys whose last segment is `key`, e.g. `access_key` or `maps-key`,
+// without catching unrelated names such as `keyboard_layout`.
+const KEY_SUFFIX = /(^|[_-])key$/
 
 function isSensitiveKey(key: string): boolean {
   const lowerKey = key.toLowerCase()
-  return SENSITIVE_KEY_PATTERNS.some((pattern) => lowerKey.includes(pattern))
+  return (
+    SENSITIVE_KEY_PATTERNS.some((pattern) => lowerKey.includes(pattern)) ||
+    KEY_SUFFIX.test(lowerKey)
+  )
 }
 
 export function scrubSensitiveData(event: ErrorEvent): ErrorEvent | null {
@@ -42,6 +56,12 @@ export function setupSentry(
 ): void {
   const dsn = getSetting<string>('sentry_dsn')
   if (!dsn) {
+    return
+  }
+  // Manifests describe enable_analytics as the switch for Sentry and Google
+  // Analytics. Only an explicit 'false' turns it off; a missing setting keeps
+  // the old behaviour.
+  if (getSetting<string>('enable_analytics') === 'false') {
     return
   }
 
