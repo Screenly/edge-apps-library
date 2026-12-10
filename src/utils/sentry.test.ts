@@ -120,3 +120,31 @@ describe('setupSentry with enable_analytics', () => {
     )
   })
 })
+
+describe('scrubSensitiveData key matching', () => {
+  afterEach(() => {
+    resetScreenlyMock()
+  })
+
+  test('when settings contain api keys, should redact them', () => {
+    setupScreenlyMock(
+      {},
+      {
+        openweathermap_api_key: 'owm-123',
+        googleApiKey: 'gapi-456',
+        access_key: 'acc-789',
+        keyboard_layout: 'qwerty',
+      },
+    )
+    const event = {
+      message: 'failed with owm-123, gapi-456, acc-789 on qwerty',
+    } as SentryEvent
+
+    const scrubbed = JSON.stringify(scrubSensitiveData(event))
+
+    expect(scrubbed).not.toContain('owm-123')
+    expect(scrubbed).not.toContain('gapi-456')
+    expect(scrubbed).not.toContain('acc-789')
+    expect(scrubbed).toContain('qwerty')
+  })
+})
