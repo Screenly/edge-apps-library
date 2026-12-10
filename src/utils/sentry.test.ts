@@ -95,3 +95,28 @@ describe('sentry utilities', () => {
     })
   })
 })
+
+describe('setupSentry with enable_analytics', () => {
+  afterEach(() => {
+    resetScreenlyMock()
+    vi.clearAllMocks()
+  })
+
+  test('when enable_analytics is false, should not initialize sentry', () => {
+    setupScreenlyMock({}, { sentry_dsn: DSN, enable_analytics: 'false' })
+
+    setupSentry('powerbi')
+
+    expect(Sentry.init).not.toHaveBeenCalled()
+  })
+
+  test('when enable_analytics is true, should initialize sentry', () => {
+    setupScreenlyMock({}, { sentry_dsn: DSN, enable_analytics: 'true' })
+
+    setupSentry('powerbi')
+
+    expect(Sentry.init).toHaveBeenCalledWith(
+      expect.objectContaining({ dsn: DSN }),
+    )
+  })
+})

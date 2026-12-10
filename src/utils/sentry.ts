@@ -44,6 +44,12 @@ export function setupSentry(
   if (!dsn) {
     return
   }
+  // Manifests describe enable_analytics as the switch for Sentry and Google
+  // Analytics. Only an explicit 'false' turns it off; a missing setting keeps
+  // the old behaviour.
+  if (getSetting<string>('enable_analytics') === 'false') {
+    return
+  }
 
   try {
     Sentry.init({
