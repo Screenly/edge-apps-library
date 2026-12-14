@@ -59,6 +59,21 @@ describe('dev-server-entry', () => {
       )
     })
 
+    it('when the app placed its own element in a scaled container, should move it to the body', () => {
+      const scaler = document.createElement('auto-scaler')
+      const own = document.createElement('edge-app-devtools')
+      scaler.append(own)
+      document.body.append(scaler)
+
+      const element = mountDevServerTools()
+
+      expect(element).toBe(own)
+      expect(element.parentElement).toBe(document.body)
+      expect(element.shadowRoot!.querySelectorAll('.dev-server')).toHaveLength(
+        1,
+      )
+    })
+
     it('when called twice, should keep one panel', () => {
       mountDevServerTools()
 

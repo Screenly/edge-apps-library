@@ -15,6 +15,11 @@ export function mountDevServerTools(): EdgeAppDevToolsElement {
         { collapsedByDefault: true },
       ),
     )
+  // Inside a scaled container the fixed overlay would scale and move with the
+  // app, so keep a reused element directly under <body>.
+  if (devTools.parentElement !== document.body) {
+    document.body.appendChild(devTools)
+  }
   devTools.attachSection(new DevServerPanel())
   devTools.setAttribute('dev-server', '')
 
