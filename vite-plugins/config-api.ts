@@ -94,6 +94,15 @@ export function validateConfigUpdate(
   return { value: update }
 }
 
+/**
+ * Whether the file's lists sit deeper than their key (`tags:` then `  - x`).
+ * Writing in the file's own style keeps untouched lists as they were.
+ */
+function indentsSequences(source: string): boolean {
+  const match = /^( *)[^\s#-][^\n]*:[ \t]*\n\1( *)- /m.exec(source)
+  return match ? match[2].length > 0 : true
+}
+
 export function writeMockDataOverrides(
   mockDataPath: string,
   update: DevServerConfigUpdate,
@@ -131,7 +140,10 @@ export function writeMockDataOverrides(
     }
   }
 
-  fs.writeFileSync(mockDataPath, doc.toString())
+  fs.writeFileSync(
+    mockDataPath,
+    doc.toString({ indentSeq: indentsSequences(source), lineWidth: 0 }),
+  )
 }
 
 export function sendJson(

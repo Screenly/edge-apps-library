@@ -138,6 +138,52 @@ describe('config-api', () => {
       )
     })
 
+    it('when lists sit at the same indent as their key, should keep that style', () => {
+      fs.writeFileSync(
+        mockDataPath,
+        [
+          'metadata:',
+          '  coordinates:',
+          "  - '37.3861'",
+          "  - '-122.0839'",
+          '  tags:',
+          '  - Lobby',
+          '',
+        ].join('\n'),
+      )
+
+      writeMockDataOverrides(mockDataPath, {
+        metadata: { tags: ['Lobby', 'Ohio'] },
+      })
+
+      expect(fs.readFileSync(mockDataPath, 'utf8')).toBe(
+        [
+          'metadata:',
+          '  coordinates:',
+          "  - '37.3861'",
+          "  - '-122.0839'",
+          '  tags:',
+          '  - Lobby',
+          '  - Ohio',
+          '',
+        ].join('\n'),
+      )
+    })
+
+    it('when a value is longer than 80 characters, should not wrap it', () => {
+      const description = 'A long menu description. '.repeat(5).trim()
+      fs.writeFileSync(
+        mockDataPath,
+        `settings:\n  description: ${description}\n  state: California\n`,
+      )
+
+      writeMockDataOverrides(mockDataPath, { settings: { state: 'Ohio' } })
+
+      expect(fs.readFileSync(mockDataPath, 'utf8')).toBe(
+        `settings:\n  description: ${description}\n  state: Ohio\n`,
+      )
+    })
+
     it('when a value has a YAML tag, should write the new value as a string', () => {
       fs.writeFileSync(mockDataPath, 'settings:\n  state: !!int 5 # count\n')
 
