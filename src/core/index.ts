@@ -99,8 +99,11 @@ export function initEdgeApp(
       }
     }) as EventListener)
 
-    // Append to body (dev tools should be at root level)
-    if (!devToolsEl.isConnected) document.body.appendChild(devToolsEl)
+    // Keep it a direct child of body: inside the scaled container its fixed
+    // position would follow the app's transform instead of the viewport.
+    if (devToolsEl.parentElement !== document.body) {
+      document.body.appendChild(devToolsEl)
+    }
 
     // Update dev tools with initial scale after scaler is connected
     // Use a small delay to ensure scaler has calculated initial scale
