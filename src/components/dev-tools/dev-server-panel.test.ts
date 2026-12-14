@@ -225,6 +225,27 @@ describe('dev-server-panel', () => {
         ])
       })
 
+      it('when the config loads, should not announce the whole form', async () => {
+        const panel = await connectPanel()
+
+        expect(
+          panel.element.querySelector('.settings')!.hasAttribute('aria-live'),
+        ).toBe(false)
+      })
+
+      it('when the config fails to load, should announce the error', async () => {
+        fetchMock.mockImplementation(() => jsonResponse({}, 500))
+        const panel = new DevServerPanel()
+        document.body.append(panel.element)
+
+        panel.connect()
+        await vi.waitUntil(() => panel.element.querySelector('[role="alert"]'))
+
+        expect(panel.element.querySelector('[role="alert"]')!.textContent).toBe(
+          "Couldn't load settings: Dev server returned 500",
+        )
+      })
+
       it('when the network simulator is on, should check its mode', async () => {
         window.__screenlyDevServer!.network = 'offline'
 

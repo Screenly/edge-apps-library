@@ -71,7 +71,7 @@ const SECTION_HTML = `
     </div>
     <p class="help" id="devtools-network-help">Offline rejects cross-origin fetch calls. Hang keeps them pending until they are aborted. Reloads the page.</p>
   </fieldset>
-  <div class="settings" aria-live="polite"><p class="help">Loading settings…</p></div>
+  <div class="settings"><p class="help" role="status">Loading settings…</p></div>
 `
 
 export class DevServerPanel {
@@ -133,7 +133,10 @@ export class DevServerPanel {
       this.renderSettings()
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      this.settingsHost.textContent = `Couldn't load settings: ${message}`
+      const alert = document.createElement('p')
+      alert.setAttribute('role', 'alert')
+      alert.textContent = `Couldn't load settings: ${message}`
+      this.settingsHost.replaceChildren(alert)
       this.settingsHost.classList.add('status--error')
     } finally {
       this.loading = false
