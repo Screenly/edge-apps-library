@@ -122,20 +122,53 @@ function detachAliases(doc: YAML.Document, node: YAML.Node): void {
 }
 
 /**
+ * The file is edited with the failsafe schema, where every value is a string,
+ * so untouched values are written back exactly as typed (`0123` stays `0123`).
+ * A new string that YAML would read as a number, boolean or null is quoted.
+ */
+function needsQuotes(value: string): boolean {
+  if (value.includes('\n')) return false
+  try {
+    return typeof YAML.parse(value) !== 'string'
+  } catch {
+    return true
+  }
+}
+
+function setStringStyle(node: YAML.Scalar, value: unknown): void {
+  const quoted = node.type === 'QUOTE_SINGLE' || node.type === 'QUOTE_DOUBLE'
+  if (typeof value === 'string' && !quoted && needsQuotes(value)) {
+    node.type = 'QUOTE_SINGLE'
+  }
+}
+
+/** Numbers (coordinates) are written as their digits, without quotes. */
+function toNode(doc: YAML.Document, value: unknown): YAML.Node {
+  if (Array.isArray(value)) {
+    const seq = new YAML.YAMLSeq(doc.schema)
+    seq.items = value.map((item) => toNode(doc, item))
+    return seq
+  }
+  const node = doc.createNode(
+    typeof value === 'number' ? String(value) : value,
+  ) as YAML.Scalar
+  setStringStyle(node, value)
+  return node
+}
+
+/**
  * Update in place to keep the comment on that line. Drop a tag like !!int,
  * or the new string would be written as that type.
  */
 function setScalar(node: YAML.Scalar, value: unknown): void {
-  // The CLI writes coordinates as quoted strings; keep them that way.
-  node.value =
-    typeof node.value === 'string' && typeof value === 'number'
-      ? String(value)
-      : value
+  // A quoted coordinate ('37.3861', as the CLI writes) stays quoted.
+  node.value = typeof value === 'number' ? String(value) : value
   if (node.tag !== 'tag:yaml.org,2002:str') node.tag = undefined
   // A block scalar (| or >) can't hold a one-line value of only spaces, so
   // let yaml pick the style for any value without a line break.
   const isBlock = node.type === 'BLOCK_LITERAL' || node.type === 'BLOCK_FOLDED'
   if (isBlock && !String(value).includes('\n')) node.type = undefined
+  setStringStyle(node, value)
 }
 
 /** Update a list item by item, keeping its comments and flow or block style. */
@@ -148,9 +181,8 @@ function setSeq(
     const item = node.items[index]
     if (YAML.isNode(item)) detachAliases(doc, item)
     if (YAML.isScalar(item)) setScalar(item, value)
-    else if (index < node.items.length)
-      node.items[index] = doc.createNode(value)
-    else node.items.push(doc.createNode(value))
+    else if (index < node.items.length) node.items[index] = toNode(doc, value)
+    else node.items.push(toNode(doc, value))
   })
   node.items.splice(values.length)
 }
@@ -168,7 +200,7 @@ export function writeMockDataOverrides(
   const source = fs.existsSync(mockDataPath)
     ? fs.readFileSync(mockDataPath, 'utf8')
     : ''
-  const parsed = YAML.parseDocument(source)
+  const parsed = YAML.parseDocument(source, { schema: 'failsafe' })
   if (parsed.errors.length > 0) {
     throw new Error(
       `mock-data.yml is not valid YAML: ${parsed.errors[0].message}`,
@@ -193,7 +225,7 @@ export function writeMockDataOverrides(
       } else if (YAML.isSeq(existing) && Array.isArray(value)) {
         setSeq(doc, existing, value)
       } else {
-        doc.setIn([section, key], doc.createNode(value))
+        doc.setIn([section, key], toNode(doc, value))
       }
     }
   }

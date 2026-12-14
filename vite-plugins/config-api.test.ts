@@ -134,7 +134,7 @@ describe('config-api', () => {
           '# Local overrides',
           'settings:',
           '  state: Ohio # default for demos',
-          '  county: ""',
+          "  county: ''",
           'metadata:',
           '  hostname: dev-box',
           '  tags:',
@@ -317,6 +317,48 @@ describe('config-api', () => {
         `settings:\n  description: ${description}\n  state: Ohio\n`,
       )
     })
+
+    it('when other values look like numbers, should write them back exactly as typed', () => {
+      const untouched = [
+        '  zip: 0123',
+        '  id: 12345678901234567890',
+        '  version: 1.10',
+        '  hex: 0x1F',
+        '  exp: 1e3',
+        '  flag: TRUE',
+        '  nothing: ~',
+      ]
+      fs.writeFileSync(
+        mockDataPath,
+        ['settings:', '  state: Ohio', ...untouched, ''].join('\n'),
+      )
+
+      writeMockDataOverrides(mockDataPath, { settings: { state: 'Texas' } })
+
+      expect(fs.readFileSync(mockDataPath, 'utf8')).toBe(
+        ['settings:', '  state: Texas', ...untouched, ''].join('\n'),
+      )
+    })
+
+    it.each([
+      ['a number', '0123'],
+      ['a boolean', 'true'],
+      ['a null', '~'],
+      ['an empty value', ''],
+    ])(
+      'when a new value reads as %s, should quote it so it stays a string',
+      (_case, value) => {
+        fs.writeFileSync(mockDataPath, 'settings:\n  state: Ohio\n')
+
+        writeMockDataOverrides(mockDataPath, {
+          settings: { state: value, county: value },
+        })
+
+        expect(
+          YAML.parse(fs.readFileSync(mockDataPath, 'utf8')).settings,
+        ).toEqual({ state: value, county: value })
+      },
+    )
 
     it('when a value has a YAML tag, should write the new value as a string', () => {
       fs.writeFileSync(mockDataPath, 'settings:\n  state: !!int 5 # count\n')
