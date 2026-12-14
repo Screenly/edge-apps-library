@@ -159,6 +159,24 @@ describe('settings-form', () => {
       expect(form.checkValidity()).toBe(true)
     })
 
+    it.each([
+      ['the default is Infinity', 'Infinity', '5'],
+      ['the value is not a number', '10', 'all'],
+    ])(
+      'when a number setting %s, should use a text field that can hold it',
+      (_case, defaultValue, value) => {
+        const form = render(
+          createSettingRows(
+            [field('max', { input: 'number', default_value: defaultValue })],
+            { max: value },
+          ),
+        )
+        const input = form.querySelector('input')!
+
+        expect([input.type, input.value]).toEqual(['text', value])
+      },
+    )
+
     it('when a setting is a textarea, should keep its line breaks', () => {
       const csv = 'Name,Age\nJohn,25\nJane,30'
       const form = render(

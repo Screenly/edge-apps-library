@@ -40,27 +40,36 @@ function createElement<K extends keyof HTMLElementTagNameMap>(
 
 type SettingInput = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
 
+function createSelect(
+  fieldOptions: NonNullable<DevServerSettingField['options']>,
+  name: string,
+  value: string,
+  id: string,
+): HTMLSelectElement {
+  const select = createElement('select', { id, name })
+  const options = [...fieldOptions]
+  if (!options.some((option) => option.value === value)) {
+    options.unshift({ label: value === '' ? '(blank)' : value, value })
+  }
+  for (const option of options) {
+    select.append(
+      createElement('option', {
+        value: option.value,
+        textContent: option.label,
+        selected: option.value === value,
+      }),
+    )
+  }
+  return select
+}
+
 function createInput(
   field: DevServerSettingField,
   value: string,
   id: string,
 ): SettingInput {
   if (field.input === 'select' && field.options) {
-    const select = createElement('select', { id, name: field.key })
-    const options = [...field.options]
-    if (!options.some((option) => option.value === value)) {
-      options.unshift({ label: value === '' ? '(blank)' : value, value })
-    }
-    for (const option of options) {
-      select.append(
-        createElement('option', {
-          value: option.value,
-          textContent: option.label,
-          selected: option.value === value,
-        }),
-      )
-    }
-    return select
+    return createSelect(field.options, field.key, value, id)
   }
 
   if (field.input === 'boolean') {
@@ -90,7 +99,11 @@ function createInput(
   let type = 'text'
   let step = ''
   let placeholder = field.default_value
-  if (field.input === 'number') {
+  if (
+    field.input === 'number' &&
+    fitsNumberField(value) &&
+    fitsNumberField(field.default_value)
+  ) {
     // Without step="any", a price like 13.99 fails validation and blocks Save.
     type = 'number'
     step = 'any'
@@ -114,6 +127,14 @@ function createInput(
   })
   if (isSecret) input.classList.add('secret')
   return input
+}
+
+/**
+ * A number field shows only numbers, so a value like `Infinity` would show
+ * as blank and couldn't be typed back. Such settings get a text field.
+ */
+function fitsNumberField(value: string): boolean {
+  return value === '' || /^-?(\d+(\.\d+)?|\.\d+)([eE][-+]?\d+)?$/.test(value)
 }
 
 /**
