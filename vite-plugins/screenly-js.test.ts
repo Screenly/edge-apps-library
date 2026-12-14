@@ -40,14 +40,19 @@ describe('screenly-js', () => {
     describe('signalReadyForRendering', () => {
       it('when called twice, should record the first call and count both', () => {
         runScreenlyJs()
+        vi.spyOn(performance, 'now')
+          .mockReturnValueOnce(812.4)
+          .mockReturnValue(2000)
 
         testWindow.screenly!.signalReadyForRendering()
         testWindow.screenly!.signalReadyForRendering()
 
-        const { readyAt, readyCalls } = testWindow.__screenlyDevServer!
-        expect({ readyAt, readyCalls }).toEqual({
-          readyAt: expect.any(Number),
+        expect(testWindow.__screenlyDevServer).toEqual({
+          readyAt: 812,
           readyCalls: 2,
+          abortAt: null,
+          abortCalls: 0,
+          network: 'online',
         })
       })
 
@@ -68,15 +73,31 @@ describe('screenly-js', () => {
       it('when called twice, should record the first call and count both', () => {
         runScreenlyJs()
         vi.spyOn(console, 'info').mockImplementation(() => {})
+        vi.spyOn(performance, 'now')
+          .mockReturnValueOnce(1499.6)
+          .mockReturnValue(3000)
 
         testWindow.screenly!.signalAbort!()
         testWindow.screenly!.signalAbort!()
 
-        const { abortAt, abortCalls } = testWindow.__screenlyDevServer!
-        expect({ abortAt, abortCalls }).toEqual({
-          abortAt: expect.any(Number),
+        expect(testWindow.__screenlyDevServer).toEqual({
+          readyAt: null,
+          readyCalls: 0,
+          abortAt: 1500,
           abortCalls: 2,
+          network: 'online',
         })
+      })
+
+      it('when called, should log that the app asked to be skipped', () => {
+        runScreenlyJs()
+        const info = vi.spyOn(console, 'info').mockImplementation(() => {})
+
+        testWindow.screenly!.signalAbort!()
+
+        expect(info).toHaveBeenCalledWith(
+          '[dev server] The app asked the player to skip it (signalAbort).',
+        )
       })
 
       it('when called twice, should dispatch screenly:abort once', () => {
@@ -117,7 +138,7 @@ describe('screenly-js', () => {
 
         await window.fetch('/__screenly/config')
 
-        expect(fetchSpy).toHaveBeenCalledTimes(1)
+        expect(fetchSpy.mock.calls).toEqual([['/__screenly/config', undefined]])
       })
 
       it('when offline, should report navigator.onLine as false', () => {

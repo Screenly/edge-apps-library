@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import YAML from 'yaml'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -8,6 +7,7 @@ import {
   defaultScreenlyConfig,
   describeManifestSettings,
   generateMockData,
+  parseManifest,
   toSettingString,
 } from './screenly-config.ts'
 
@@ -83,7 +83,7 @@ describe('screenly-config', () => {
   })
 
   describe('describeManifestSettings', () => {
-    const fields = describeManifestSettings(YAML.parse(MANIFEST))
+    const fields = describeManifestSettings(parseManifest(MANIFEST))
 
     it('when there is no manifest, should return no fields', () => {
       expect(describeManifestSettings(null)).toEqual([])
@@ -99,14 +99,17 @@ describe('screenly-config', () => {
     })
 
     it('when help_text has properties, should read the select options and display order', () => {
-      expect(fields[0]).toMatchObject({
+      expect(fields[0]).toEqual({
         key: 'state',
         title: 'State',
+        type: 'string',
         input: 'select',
         default_value: 'all',
+        optional: true,
+        is_global: false,
         help_text: 'Pick a state.',
-        display_order: 2,
         advanced: false,
+        display_order: 2,
         options: [
           { label: 'Everywhere', value: 'all' },
           { label: 'Ohio', value: 'Ohio' },
@@ -115,22 +118,45 @@ describe('screenly-config', () => {
     })
 
     it('when a setting is a boolean marked advanced, should say so', () => {
-      expect(fields[1]).toMatchObject({ input: 'boolean', advanced: true })
+      expect(fields[1]).toEqual({
+        key: 'display_errors',
+        title: 'Display Errors',
+        type: 'string',
+        input: 'boolean',
+        default_value: 'false',
+        optional: true,
+        is_global: false,
+        help_text: 'Show errors on screen.',
+        advanced: true,
+        display_order: 1,
+      })
     })
 
     it('when help_text is a string, should use it and fall back to the manifest type', () => {
-      expect(fields[2]).toMatchObject({
+      expect(fields[2]).toEqual({
+        key: 'county',
+        title: 'County',
+        type: 'string',
         input: 'string',
+        default_value: '',
+        optional: true,
+        is_global: false,
         help_text: 'Leave blank for the whole state.',
+        advanced: false,
       })
     })
 
     it('when a setting is a global secret, should mark it', () => {
-      expect(fields[3]).toMatchObject({
+      expect(fields[3]).toEqual({
+        key: 'api_key',
+        title: 'API key',
         type: 'secret',
         input: 'secret',
-        is_global: true,
+        default_value: '',
         optional: false,
+        is_global: true,
+        help_text: 'Secret key.',
+        advanced: false,
       })
     })
   })
@@ -149,15 +175,13 @@ describe('screenly-config', () => {
     })
 
     it('when there is no mock-data.yml, should use the manifest defaults', () => {
-      const config = generateMockData(rootDir)
-
-      expect(config.settings).toMatchObject({
+      expect(generateMockData(rootDir).settings).toEqual({
+        ...defaultScreenlyConfig.settings,
         state: 'all',
         display_errors: 'false',
         county: '',
         api_key: '',
       })
-      expect(config.settings).not.toHaveProperty('legacy')
     })
 
     it('when mock values are blank or booleans, should pass them as strings', () => {
@@ -170,9 +194,11 @@ describe('screenly-config', () => {
 
       const { settings } = generateMockData(rootDir)
 
-      expect(settings.state).toBe('Ohio')
-      expect(settings.county).toBe('')
-      expect(settings.display_errors).toBe('true')
+      expect([
+        settings.state,
+        settings.county,
+        settings.display_errors,
+      ]).toEqual(['Ohio', '', 'true'])
     })
 
     it.each([
@@ -250,10 +276,18 @@ describe('screenly-config', () => {
 
       const config = buildDevServerConfig(rootDir, generateMockData(rootDir))
 
-      expect(config.ready_signal).toBe(true)
-      expect(config.settings).toHaveLength(4)
-      expect(config.values.state).toBe('all')
-      expect(config.metadata.location).toBe('Columbus')
+      expect(config).toEqual({
+        ready_signal: true,
+        settings: describeManifestSettings(parseManifest(MANIFEST)),
+        values: {
+          ...defaultScreenlyConfig.settings,
+          state: 'all',
+          display_errors: 'false',
+          county: '',
+          api_key: '',
+        },
+        metadata: { ...defaultScreenlyConfig.metadata, location: 'Columbus' },
+      })
     })
 
     it('when select options look like numbers, should pass them exactly as typed', () => {

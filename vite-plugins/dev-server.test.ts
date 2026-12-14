@@ -10,7 +10,11 @@ import {
   resolveDevToolsEntry,
   screenlyDevServer,
 } from './dev-server.ts'
-import { generateMockData } from './screenly-config.ts'
+import { defaultScreenlyConfig, generateMockData } from './screenly-config.ts'
+import type {
+  DevServerConfig,
+  DevServerSettingField,
+} from '../src/components/dev-tools/dev-server-config.ts'
 
 const MANIFEST = `
 settings:
@@ -53,6 +57,27 @@ function response(): {
   return { res: res as unknown as ServerResponse, done }
 }
 
+const STATE_FIELD: DevServerSettingField = {
+  key: 'state',
+  title: 'State',
+  type: 'string',
+  input: 'string',
+  default_value: 'all',
+  optional: true,
+  is_global: false,
+  help_text: 'Pick a state.',
+  advanced: false,
+}
+
+function expectedConfig(values: Record<string, string>): DevServerConfig {
+  return {
+    ready_signal: false,
+    settings: [STATE_FIELD],
+    values: { ...defaultScreenlyConfig.settings, ...values },
+    metadata: defaultScreenlyConfig.metadata,
+  }
+}
+
 const JSON_FROM_DEV_SERVER = {
   'content-type': 'application/json',
   origin: 'http://localhost:5173',
@@ -85,12 +110,10 @@ describe('dev-server', () => {
 
       handleConfigRequest(request('GET'), res, context)
 
-      const { status, body } = await done
-      expect(status).toBe(200)
-      expect(body.values).toMatchObject({ state: 'all' })
-      expect(body.settings).toEqual([
-        expect.objectContaining({ key: 'state', input: 'string' }),
-      ])
+      expect(await done).toEqual({
+        status: 200,
+        body: expectedConfig({ state: 'all' }),
+      })
     })
 
     it('when a valid POST arrives, should write mock-data.yml', async () => {
@@ -125,9 +148,10 @@ describe('dev-server', () => {
         context,
       )
 
-      const { status, body } = await done
-      expect(status).toBe(200)
-      expect(body.values).toMatchObject({ state: 'Ohio' })
+      expect(await done).toEqual({
+        status: 200,
+        body: expectedConfig({ state: 'Ohio' }),
+      })
     })
 
     it.each([
@@ -152,7 +176,10 @@ describe('dev-server', () => {
           context,
         )
 
-        expect((await done).status).toBe(403)
+        expect(await done).toEqual({
+          status: 403,
+          body: { error: 'Send JSON from the dev server origin.' },
+        })
         expect(fs.existsSync(path.join(rootDir, 'mock-data.yml'))).toBe(false)
       },
     )
@@ -181,7 +208,10 @@ describe('dev-server', () => {
 
       handleConfigRequest(request('DELETE'), res, context)
 
-      expect((await done).status).toBe(405)
+      expect(await done).toEqual({
+        status: 405,
+        body: { error: 'Method not allowed.' },
+      })
     })
   })
 
@@ -223,10 +253,10 @@ describe('dev-server', () => {
     it('when given an entry path, should import and run mountDevServerTools from it', () => {
       const script = devToolsInjectionScript('/lib/dev-server-entry.ts')
 
-      expect(script).toContain(
-        'import { mountDevServerTools } from "/@fs/lib/dev-server-entry.ts"',
-      )
-      expect(script).toContain('mountDevServerTools()')
+      expect(script).toBe(`
+import { mountDevServerTools } from "/@fs/lib/dev-server-entry.ts"
+mountDevServerTools()
+`)
     })
   })
 
