@@ -305,6 +305,30 @@ describe('mock-data-file', () => {
       ).toBe('a\n\n')
     })
 
+    it.each([
+      [
+        'an empty section',
+        'settings: # all defaults for now\n',
+        { settings: { state: 'Ohio' } },
+        'settings:\n  # all defaults for now\n  state: Ohio\n',
+      ],
+      [
+        'an empty list',
+        'metadata:\n  tags: # none yet\n',
+        { metadata: { tags: ['Lobby'] } },
+        'metadata:\n  tags:\n    # none yet\n    - Lobby\n',
+      ],
+    ])(
+      'when %s has a comment, should keep it',
+      (_case, source, update, expected) => {
+        fs.writeFileSync(mockDataPath, source)
+
+        writeMockDataOverrides(mockDataPath, update)
+
+        expect(fs.readFileSync(mockDataPath, 'utf8')).toBe(expected)
+      },
+    )
+
     it('when a value is longer than 80 characters, should not wrap it', () => {
       const description = 'A long menu description. '.repeat(5).trim()
       fs.writeFileSync(

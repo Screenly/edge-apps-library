@@ -172,7 +172,22 @@ function editableSection(doc: YAML.Document, section: string): void {
     doc.set(section, node)
   }
   if (YAML.isNode(node)) detachAliases(doc, node)
-  if (!YAML.isMap(node)) doc.set(section, doc.createNode({}))
+  if (!YAML.isMap(node)) {
+    doc.set(section, withComments(node, doc.createNode({}) as YAML.Node))
+  }
+}
+
+/**
+ * Carry the comments of a replaced value over, as `settings: # note` keeps
+ * its note on a null value. yaml writes it on the line below the key.
+ */
+function withComments(from: unknown, to: YAML.Node): YAML.Node {
+  if (!YAML.isNode(from)) return to
+  const notes = [from.commentBefore, from.comment].filter(
+    (note): note is string => !!note,
+  )
+  if (notes.length > 0) to.commentBefore = notes.join('\n')
+  return to
 }
 
 export function writeMockDataOverrides(
@@ -214,7 +229,7 @@ export function writeMockDataOverrides(
       } else if (YAML.isSeq(existing) && Array.isArray(value)) {
         setSeq(doc, existing, value)
       } else {
-        doc.setIn([section, key], toNode(doc, value))
+        doc.setIn([section, key], withComments(existing, toNode(doc, value)))
       }
     }
   }
