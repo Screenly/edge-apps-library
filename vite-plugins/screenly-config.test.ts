@@ -251,6 +251,18 @@ describe('screenly-config', () => {
       ])
     })
 
+    it('when tags look like numbers or booleans, should pass them exactly as typed', () => {
+      writeMockData(rootDir, ['metadata:', '  tags: [001, x, true, 1.10, ~]'])
+
+      expect(generateMockData(rootDir).metadata.tags).toEqual([
+        '001',
+        'x',
+        'true',
+        '1.10',
+        '',
+      ])
+    })
+
     it.each([
       ['the latitude is out of range', '[91, 0]'],
       ['the longitude is out of range', '[0, 181]'],

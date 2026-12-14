@@ -100,6 +100,9 @@ function keepManifestValuesAsWritten(doc: YAML.Document): void {
 function keepMockValuesAsWritten(doc: YAML.Document): void {
   keepMapValuesAsWritten(doc.get('settings', true))
   keepMapValuesAsWritten(doc.get('metadata', true))
+  // Tags are strings on a device, so `001` stays '001'. Coordinates stay numbers.
+  const tags = doc.getIn(['metadata', 'tags'], true)
+  if (YAML.isSeq(tags)) for (const tag of tags.items) keepAsWritten(tag)
 }
 
 function parseYaml(
