@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import YAML from 'yaml'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -256,6 +257,35 @@ describe('config-api', () => {
           '  tags: [Lobby]',
           '',
         ].join('\n'),
+      )
+    })
+
+    it.each([
+      ['a literal block', '|'],
+      ['a folded block', '>'],
+    ])(
+      'when %s gets a value of only spaces, should keep the spaces',
+      (_case, indicator) => {
+        fs.writeFileSync(
+          mockDataPath,
+          `settings:\n  state: ${indicator}\n    Ohio\n    Texas\n`,
+        )
+
+        writeMockDataOverrides(mockDataPath, { settings: { state: ' ' } })
+
+        expect(
+          YAML.parse(fs.readFileSync(mockDataPath, 'utf8')).settings.state,
+        ).toBe(' ')
+      },
+    )
+
+    it('when a literal block gets new lines, should stay a literal block', () => {
+      fs.writeFileSync(mockDataPath, 'settings:\n  csv: |\n    a,b\n')
+
+      writeMockDataOverrides(mockDataPath, { settings: { csv: 'a,b\n1,2\n' } })
+
+      expect(fs.readFileSync(mockDataPath, 'utf8')).toBe(
+        'settings:\n  csv: |\n    a,b\n    1,2\n',
       )
     })
 

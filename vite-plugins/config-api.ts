@@ -128,6 +128,10 @@ function detachAliases(doc: YAML.Document, node: YAML.Node): void {
 function setScalar(node: YAML.Scalar, value: unknown): void {
   node.value = value
   if (node.tag !== 'tag:yaml.org,2002:str') node.tag = undefined
+  // A block scalar (| or >) can't hold a one-line value of only spaces, so
+  // let yaml pick the style for any value without a line break.
+  const isBlock = node.type === 'BLOCK_LITERAL' || node.type === 'BLOCK_FOLDED'
+  if (isBlock && !String(value).includes('\n')) node.type = undefined
 }
 
 /** Update a list item by item, keeping its comments and flow or block style. */
