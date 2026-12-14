@@ -145,19 +145,29 @@ export function sendJson(
   res.end(JSON.stringify(body))
 }
 
+export class BodyTooLargeError extends Error {
+  constructor() {
+    super('Request body too large.')
+  }
+}
+
 export function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
     let size = 0
     const chunks: Buffer[] = []
-    req.on('data', (chunk: Buffer) => {
+    const onData = (chunk: Buffer) => {
       size += chunk.length
       if (size > MAX_BODY_BYTES) {
-        reject(new Error('Request body too large.'))
-        req.destroy()
+        // Drain the rest instead of destroying the socket, so the client
+        // still gets the 413.
+        req.off('data', onData)
+        req.resume()
+        reject(new BodyTooLargeError())
         return
       }
       chunks.push(chunk)
-    })
+    }
+    req.on('data', onData)
     req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
     req.on('error', reject)
   })

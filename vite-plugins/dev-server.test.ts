@@ -203,6 +203,21 @@ describe('dev-server', () => {
       })
     })
 
+    it('when a POST body is over 1 MiB, should refuse it with a 413', async () => {
+      const { res, done } = response()
+
+      handleConfigRequest(
+        request('POST', 'x'.repeat(1024 * 1024 + 1), JSON_FROM_DEV_SERVER),
+        res,
+        context,
+      )
+
+      expect(await done).toEqual({
+        status: 413,
+        body: { error: 'Request body too large.' },
+      })
+    })
+
     it('when the method is not GET or POST, should return a 405', async () => {
       const { res, done } = response()
 

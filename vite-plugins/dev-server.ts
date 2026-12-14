@@ -11,6 +11,7 @@ import {
   type BaseScreenlyMockData,
 } from './screenly-config.ts'
 import {
+  BodyTooLargeError,
   DEV_SERVER_CONFIG_PATH,
   isSameOriginJsonRequest,
   readBody,
@@ -40,6 +41,10 @@ async function handleConfigWrite(
   try {
     body = JSON.parse(await readBody(req))
   } catch (error) {
+    if (error instanceof BodyTooLargeError) {
+      sendJson(res, 413, { error: error.message })
+      return
+    }
     const message =
       error instanceof SyntaxError ? 'Body is not valid JSON.' : String(error)
     sendJson(res, 400, { error: message })
