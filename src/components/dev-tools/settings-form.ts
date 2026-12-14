@@ -157,17 +157,19 @@ export function createMetadataRows(
     props: Partial<HTMLInputElement> = {},
   ) => {
     const id = `${METADATA_ID_PREFIX}${name}`
+    const input = createElement('input', {
+      id,
+      name,
+      type: 'text',
+      value,
+      autocomplete: 'off',
+      spellcheck: false,
+      ...props,
+    })
+    input.dataset.metadataKey = name
     return createElement('div', { className: 'field field--stacked' }, [
       createElement('label', { htmlFor: id, textContent: title }),
-      createElement('input', {
-        id,
-        name,
-        type: 'text',
-        value,
-        autocomplete: 'off',
-        spellcheck: false,
-        ...props,
-      }),
+      input,
     ])
   }
 
@@ -193,8 +195,10 @@ export function createMetadataRows(
 export function readMetadataValues(
   root: ParentNode,
 ): NonNullable<DevServerConfigUpdate['metadata']> {
+  // Settings can share these names, so match the metadata marker instead.
   const value = (name: string) =>
-    root.querySelector<HTMLInputElement>(`input[name="${name}"]`)?.value ?? ''
+    root.querySelector<HTMLInputElement>(`input[data-metadata-key="${name}"]`)
+      ?.value ?? ''
 
   return {
     screen_name: value('screen_name'),

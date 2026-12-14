@@ -200,6 +200,23 @@ describe('settings-form', () => {
       })
     })
 
+    it('when a setting has the same name as a metadata field, should read the metadata field', () => {
+      const form = render([
+        ...createSettingRows([field('location'), field('tags')], {
+          location: 'Setting value',
+          tags: 'Setting tags',
+        }),
+        ...createMetadataRows(metadata),
+      ])
+
+      const { location, tags } = readMetadataValues(form)
+
+      expect({ location, tags }).toEqual({
+        location: 'Chicago',
+        tags: ['Lobby', 'North'],
+      })
+    })
+
     it('when tags are typed with spaces and blanks, should trim and drop them', () => {
       const form = render(createMetadataRows(metadata))
 
