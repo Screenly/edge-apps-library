@@ -364,7 +364,7 @@ describe('dev-server-panel', () => {
         })
       })
 
-      it('when the server refuses the save, should show its error and allow a retry', async () => {
+      it('when the server refuses the save, should show its error, allow a retry and keep focus on Save', async () => {
         const panel = await connectPanel()
         const status = panel.element.querySelector('.status')!
         panel.element.querySelector<HTMLSelectElement>(
@@ -374,11 +374,13 @@ describe('dev-server-panel', () => {
         panel.element.querySelector('form')!.requestSubmit()
         await vi.waitUntil(() => status.textContent!.startsWith("Couldn't"))
 
-        expect(status.textContent).toBe("Couldn't save: Unknown setting: x.")
-        expect(
+        const submit =
           panel.element.querySelector<HTMLButtonElement>('[type="submit"]')!
-            .disabled,
-        ).toBe(false)
+        expect([
+          status.textContent,
+          submit.disabled,
+          document.activeElement === submit,
+        ]).toEqual(["Couldn't save: Unknown setting: x.", false, true])
       })
 
       it('when nothing changed, should not post', async () => {

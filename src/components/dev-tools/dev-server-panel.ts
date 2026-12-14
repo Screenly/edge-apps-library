@@ -246,6 +246,8 @@ export class DevServerPanel {
       status.textContent = `Couldn't save: ${message}`
       status.classList.add('status--error')
       submit.disabled = false
+      // Disabling the focused button dropped focus to the page; put it back.
+      submit.focus()
     }
   }
 }
