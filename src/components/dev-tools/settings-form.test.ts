@@ -143,6 +143,18 @@ describe('settings-form', () => {
       expect(form.checkValidity()).toBe(true)
     })
 
+    it('when a setting is a textarea, should keep its line breaks', () => {
+      const csv = 'Name,Age\nJohn,25\nJane,30'
+      const form = render(
+        createSettingRows([field('content', { input: 'textarea' })], {
+          content: csv,
+        }),
+      )
+
+      expect(form.querySelector('textarea')!.value).toBe(csv)
+      expect(readSettingValues(form)).toEqual({ content: csv })
+    })
+
     it('when a setting is global, should tag its label', () => {
       const form = render(createSettingRows([apiKeyField], { api_key: 'abc' }))
 

@@ -38,11 +38,13 @@ function createElement<K extends keyof HTMLElementTagNameMap>(
   return element
 }
 
+type SettingInput = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+
 function createInput(
   field: DevServerSettingField,
   value: string,
   id: string,
-): HTMLInputElement | HTMLSelectElement {
+): SettingInput {
   if (field.input === 'select' && field.options) {
     const select = createElement('select', { id, name: field.key })
     const options = [...field.options]
@@ -70,6 +72,19 @@ function createInput(
     })
     input.setAttribute('role', 'switch')
     return input
+  }
+
+  if (field.input === 'textarea') {
+    // An <input> would drop the line breaks in a multi-line value.
+    return createElement('textarea', {
+      id,
+      name: field.key,
+      value,
+      rows: 4,
+      autocomplete: 'off',
+      spellcheck: false,
+      placeholder: field.default_value,
+    })
   }
 
   let type = 'text'
@@ -139,17 +154,13 @@ export function createSettingRows(
 
 export function readSettingValues(root: ParentNode): Record<string, string> {
   const values: Record<string, string> = {}
-  root
-    .querySelectorAll<HTMLInputElement | HTMLSelectElement>(
-      '[data-setting-key]',
-    )
-    .forEach((input) => {
-      let value = input.value
-      if (input instanceof HTMLInputElement && input.type === 'checkbox') {
-        value = String(input.checked)
-      }
-      values[input.dataset.settingKey!] = value
-    })
+  root.querySelectorAll<SettingInput>('[data-setting-key]').forEach((input) => {
+    let value = input.value
+    if (input instanceof HTMLInputElement && input.type === 'checkbox') {
+      value = String(input.checked)
+    }
+    values[input.dataset.settingKey!] = value
+  })
   return values
 }
 

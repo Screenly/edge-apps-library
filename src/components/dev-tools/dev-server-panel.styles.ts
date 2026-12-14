@@ -176,7 +176,8 @@ export const devServerPanelStyles = `
   }
 
   input,
-  select {
+  select,
+  textarea {
     font: inherit;
     color: var(--text);
   }
@@ -195,7 +196,19 @@ export const devServerPanelStyles = `
     transition: border-color 0.15s, background-color 0.15s;
   }
 
-  input::placeholder { color: #71717a; }
+  textarea {
+    width: 100%;
+    min-height: 72px;
+    padding: 6px 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    resize: vertical;
+    transition: border-color 0.15s, background-color 0.15s;
+  }
+
+  input::placeholder,
+  textarea::placeholder { color: #71717a; }
 
   select {
     appearance: none;
@@ -208,7 +221,8 @@ export const devServerPanelStyles = `
   select option { background: #18181b; color: var(--text); }
 
   input:hover,
-  select:hover { border-color: var(--border-strong); }
+  select:hover,
+  textarea:hover { border-color: var(--border-strong); }
 
   input[type='checkbox'] {
     appearance: none;
@@ -243,12 +257,14 @@ export const devServerPanelStyles = `
 
   input,
   select,
+  textarea,
   summary {
     outline: none;
   }
 
   input:focus-visible,
   select:focus-visible,
+  textarea:focus-visible,
   summary:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
