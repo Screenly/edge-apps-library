@@ -174,15 +174,18 @@ export function createMetadataRows(
     props: Partial<HTMLInputElement> = {},
   ) => {
     const id = `${METADATA_ID_PREFIX}${name}`
-    const input = createElement('input', {
+    const common = {
       id,
       name,
-      type: 'text',
       value,
-      autocomplete: 'off',
+      autocomplete: 'off' as const,
       spellcheck: false,
-      ...props,
-    })
+    }
+    // One tag per line, so a tag can contain a comma.
+    const input =
+      name === 'tags'
+        ? createElement('textarea', { ...common, rows: 3 })
+        : createElement('input', { ...common, type: 'text', ...props })
     input.dataset.metadataKey = name
     return createElement('div', { className: 'field field--stacked' }, [
       createElement('label', { htmlFor: id, textContent: title }),
@@ -205,7 +208,7 @@ export function createMetadataRows(
       min: '-180',
       max: '180',
     }),
-    row('tags', 'Tags (comma-separated)', (metadata.tags ?? []).join(', ')),
+    row('tags', 'Tags (one per line)', (metadata.tags ?? []).join('\n')),
   ]
 }
 
@@ -214,15 +217,16 @@ export function readMetadataValues(
 ): NonNullable<DevServerConfigUpdate['metadata']> {
   // Settings can share these names, so match the metadata marker instead.
   const value = (name: string) =>
-    root.querySelector<HTMLInputElement>(`input[data-metadata-key="${name}"]`)
-      ?.value ?? ''
+    root.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+      `[data-metadata-key="${name}"]`,
+    )?.value ?? ''
 
   return {
     screen_name: value('screen_name'),
     location: value('location'),
     coordinates: [Number(value('latitude')), Number(value('longitude'))],
     tags: value('tags')
-      .split(',')
+      .split('\n')
       .map((tag) => tag.trim())
       .filter(Boolean),
   }

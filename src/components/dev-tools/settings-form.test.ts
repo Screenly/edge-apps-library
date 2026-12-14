@@ -239,11 +239,19 @@ describe('settings-form', () => {
       })
     })
 
-    it('when tags are typed with spaces and blanks, should trim and drop them', () => {
+    it('when a tag contains a comma, should keep it as one tag', () => {
+      const form = render(
+        createMetadataRows({ ...metadata, tags: ['Chicago, IL', 'North'] }),
+      )
+
+      expect(readMetadataValues(form).tags).toEqual(['Chicago, IL', 'North'])
+    })
+
+    it('when tags are typed with spaces and blank lines, should trim and drop them', () => {
       const form = render(createMetadataRows(metadata))
 
-      form.querySelector<HTMLInputElement>('[name="tags"]')!.value =
-        ' Lobby , , South '
+      form.querySelector<HTMLTextAreaElement>('[name="tags"]')!.value =
+        ' Lobby \n\n South \n'
 
       expect(readMetadataValues(form).tags).toEqual(['Lobby', 'South'])
     })
