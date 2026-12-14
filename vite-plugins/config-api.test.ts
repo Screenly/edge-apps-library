@@ -179,6 +179,50 @@ describe('config-api', () => {
       )
     })
 
+    it('when a list is edited, should keep its comments and style', () => {
+      fs.writeFileSync(
+        mockDataPath,
+        [
+          'metadata:',
+          '  tags:',
+          '    # where the screen is',
+          '    - Lobby # main entrance',
+          '    - Floor 2 # old',
+          '    - Annex',
+          '  coordinates: [1, 2] # office',
+          '',
+        ].join('\n'),
+      )
+
+      writeMockDataOverrides(mockDataPath, {
+        metadata: { tags: ['Lobby', 'Floor 3'], coordinates: [3, 4] },
+      })
+
+      expect(fs.readFileSync(mockDataPath, 'utf8')).toBe(
+        [
+          'metadata:',
+          '  tags:',
+          '    # where the screen is',
+          '    - Lobby # main entrance',
+          '    - Floor 3 # old',
+          '  coordinates: [3, 4] # office',
+          '',
+        ].join('\n'),
+      )
+    })
+
+    it('when a list grows, should add the new items', () => {
+      fs.writeFileSync(mockDataPath, 'metadata:\n  tags:\n    - Lobby\n')
+
+      writeMockDataOverrides(mockDataPath, {
+        metadata: { tags: ['Lobby', 'Floor 2'] },
+      })
+
+      expect(fs.readFileSync(mockDataPath, 'utf8')).toBe(
+        'metadata:\n  tags:\n    - Lobby\n    - Floor 2\n',
+      )
+    })
+
     it('when a value is longer than 80 characters, should not wrap it', () => {
       const description = 'A long menu description. '.repeat(5).trim()
       fs.writeFileSync(

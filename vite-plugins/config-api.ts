@@ -103,6 +103,31 @@ function indentsSequences(source: string): boolean {
   return match ? match[2].length > 0 : true
 }
 
+/**
+ * Update in place to keep the comment on that line. Drop a tag like !!int,
+ * or the new string would be written as that type.
+ */
+function setScalar(node: YAML.Scalar, value: unknown): void {
+  node.value = value
+  if (node.tag !== 'tag:yaml.org,2002:str') node.tag = undefined
+}
+
+/** Update a list item by item, keeping its comments and flow or block style. */
+function setSeq(
+  doc: YAML.Document,
+  node: YAML.YAMLSeq,
+  values: unknown[],
+): void {
+  values.forEach((value, index) => {
+    const item = node.items[index]
+    if (YAML.isScalar(item)) setScalar(item, value)
+    else if (index < node.items.length)
+      node.items[index] = doc.createNode(value)
+    else node.items.push(doc.createNode(value))
+  })
+  node.items.splice(values.length)
+}
+
 export function writeMockDataOverrides(
   mockDataPath: string,
   update: DevServerConfigUpdate,
@@ -136,10 +161,9 @@ export function writeMockDataOverrides(
     for (const [key, value] of Object.entries(values)) {
       const existing = doc.getIn([section, key], true)
       if (YAML.isScalar(existing) && !Array.isArray(value)) {
-        // Updating in place keeps the comment on that line. Drop a tag like
-        // !!int, or the new string would be written as that type.
-        existing.value = value
-        if (existing.tag !== 'tag:yaml.org,2002:str') existing.tag = undefined
+        setScalar(existing, value)
+      } else if (YAML.isSeq(existing) && Array.isArray(value)) {
+        setSeq(doc, existing, value)
       } else {
         doc.setIn([section, key], doc.createNode(value))
       }
@@ -148,7 +172,11 @@ export function writeMockDataOverrides(
 
   fs.writeFileSync(
     mockDataPath,
-    doc.toString({ indentSeq: indentsSequences(source), lineWidth: 0 }),
+    doc.toString({
+      indentSeq: indentsSequences(source),
+      lineWidth: 0,
+      flowCollectionPadding: false,
+    }),
   )
 }
 
