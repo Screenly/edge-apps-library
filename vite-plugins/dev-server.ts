@@ -90,8 +90,8 @@ export function handleConfigRequest(
 function resolveDevToolsEntry(): string | null {
   const pluginDir = path.dirname(fileURLToPath(import.meta.url))
   const candidates = [
-    path.resolve(pluginDir, '../src/components/dev-tools/dev-tools.ts'),
-    path.resolve(pluginDir, '../dist/components/dev-tools/dev-tools.js'),
+    path.resolve(pluginDir, '../src/components/dev-tools/dev-server-entry.ts'),
+    path.resolve(pluginDir, '../dist/components/dev-tools/dev-server-entry.js'),
   ]
   return candidates.find((candidate) => fs.existsSync(candidate)) ?? null
 }
@@ -99,15 +99,8 @@ function resolveDevToolsEntry(): string | null {
 export function devToolsInjectionScript(entry: string): string {
   const importPath = `/@fs/${entry.replace(/\\/g, '/').replace(/^\/+/, '')}`
   return `
-import ${JSON.stringify(importPath)}
-const devTools =
-  document.querySelector('edge-app-devtools') ??
-  document.body.appendChild(
-    Object.assign(document.createElement('edge-app-devtools'), {
-      collapsedByDefault: true,
-    }),
-  )
-devTools.setAttribute('dev-server', '')
+import { mountDevServerTools } from ${JSON.stringify(importPath)}
+mountDevServerTools()
 `
 }
 

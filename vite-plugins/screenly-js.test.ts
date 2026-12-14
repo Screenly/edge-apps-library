@@ -20,10 +20,10 @@ function runScreenlyJs() {
   new Function(generateScreenlyObject(defaultScreenlyConfig))()
 }
 
-describe('generated screenly.js', () => {
-  const realFetch = window.fetch
-  let fetchSpy: ReturnType<typeof vi.fn>
+const realFetch = window.fetch
+let fetchSpy: ReturnType<typeof vi.fn>
 
+function useFetchSpy() {
   beforeEach(() => {
     sessionStorage.clear()
     fetchSpy = vi.fn(() => Promise.resolve(new Response('ok')))
@@ -35,6 +35,10 @@ describe('generated screenly.js', () => {
     delete testWindow.__screenlyDevServer
     delete testWindow.screenly
   })
+}
+
+describe('generated screenly.js signals', () => {
+  useFetchSpy()
 
   test('records the first ready signal and dispatches screenly:ready once', () => {
     runScreenlyJs()
@@ -66,6 +70,10 @@ describe('generated screenly.js', () => {
     expect(state.abortCalls).toBe(2)
     expect(listener).toHaveBeenCalledTimes(1)
   })
+})
+
+describe('generated screenly.js network simulator', () => {
+  useFetchSpy()
 
   test('leaves fetch alone while online', () => {
     runScreenlyJs()
@@ -84,6 +92,21 @@ describe('generated screenly.js', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1)
     expect(navigator.onLine).toBe(false)
   })
+
+  test.each(['offline', 'hang'])(
+    '%s mode rejects an invalid URL instead of throwing',
+    async (mode) => {
+      sessionStorage.setItem('screenly-devtools:network', mode)
+      runScreenlyJs()
+
+      let request: Promise<Response> | undefined
+      expect(() => {
+        request = window.fetch('http://[')
+      }).not.toThrow()
+      await expect(request).rejects.toThrow(TypeError)
+      expect(fetchSpy).not.toHaveBeenCalled()
+    },
+  )
 
   test('hang mode waits until the request is aborted', async () => {
     sessionStorage.setItem('screenly-devtools:network', 'hang')

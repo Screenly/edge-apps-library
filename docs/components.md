@@ -99,7 +99,7 @@ A flexible header component with branding and time display.
 
 ### `<edge-app-devtools>`
 
-A development overlay with the viewport size, reference resolution, `<auto-scaler>` scale and orientation. Press `D` to show or hide it (ignored while typing in a field). In production builds it stays hidden.
+A development overlay with the viewport size, reference resolution, `<auto-scaler>` scale and orientation. Press `D` to show or hide it (ignored while typing in a field). It appears only under `npm run dev`. Anywhere else, including a production build opened on `localhost` or with `?dev=true`, it stays hidden.
 
 ```html
 <edge-app-devtools
@@ -111,17 +111,17 @@ A development overlay with the viewport size, reference resolution, `<auto-scale
 Attributes:
 
 - `reference-width`, `reference-height` (optional): the resolution `<auto-scaler>` scales from (default: 1920 × 1080)
-- `dev-server` (optional): turns on the dev server features below. The dev server sets it; don't add it yourself.
+- `dev-server`: shows the panel and turns on the dev server features below. The dev server sets it; don't add it yourself.
 
 #### Dev server features
 
-`npm run dev` adds `<edge-app-devtools>` to every page it serves, so apps need no markup. If the page already has one, the dev server reuses it. The element it adds starts collapsed to its title bar; the open or closed state lasts for the browser tab. Builds never include it.
+`npm run dev` adds `<edge-app-devtools>` to every page it serves, so apps need no markup. If the page already has one, the dev server reuses it. The element it adds starts collapsed to its title bar; the open or closed state lasts for the browser tab. The panel's code is loaded by the dev server, not by `@screenly/edge-apps/components`, so builds never include it.
 
 With the dev server, the panel also shows:
 
 - Ready signal: whether the app called `signalReady()` and how many milliseconds after page load. Apps with `ready_signal: true` in `screenly.yml` should reach this.
 - Skip signal: whether the app called `signalAbort()` to ask the player to skip it, and when. On a device the player would move on to the next playlist item; the dev server only records it, so the page stays as the app left it.
-- Network: `Offline` makes cross-origin `fetch` calls reject with a `TypeError` and sets `navigator.onLine` to false, for testing cache fallbacks. `Hang` keeps them pending until their `AbortSignal` fires, for testing timeouts and abort handling. Requests to the dev server and the app's own files still work. The mode lasts for the browser tab and changing it reloads the page. `XMLHttpRequest` isn't covered.
+- Network: `Offline` makes cross-origin `fetch` calls reject with a `TypeError` and sets `navigator.onLine` to false, for testing cache fallbacks. `Hang` keeps them pending until their `AbortSignal` fires, for testing timeouts and abort handling. Requests to the dev server and the app's own files still work. The mode lasts for the browser tab and changing it reloads the page. Only `fetch` is affected: `XMLHttpRequest`, `WebSocket`, `EventSource`, and images or map tiles loaded through `<img>` or CSS still go through.
 - Settings: a form built from the `settings` in `screenly.yml`. `select` settings get a dropdown, `boolean` a switch, `secret` a masked field and everything else a text field, ordered by `display_order`. Settings marked `advanced` sit in a collapsed group. Screen metadata (screen name, location, coordinates and tags) has its own group.
 
 "Save and reload" writes the values to `mock-data.yml`, keeping its comments and other keys, and the dev server reloads the page. Apps read settings at start-up, so a reload applies them the way a device would. The change survives dev server restarts; edit or delete `mock-data.yml` to undo it.

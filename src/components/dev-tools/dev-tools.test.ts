@@ -1,7 +1,11 @@
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest'
 import './dev-tools'
 import type { EdgeAppDevToolsElement } from './dev-tools'
+import { mountDevServerTools } from './dev-server-entry'
+import { readFileSync } from 'fs'
+import path from 'path'
 import {
+  changedFields,
   describeReadySignal,
   describeSkipSignal,
   NETWORK_STORAGE_KEY,
@@ -61,11 +65,7 @@ function jsonResponse(body: unknown, status = 200) {
 }
 
 async function mountWithDevServer(): Promise<EdgeAppDevToolsElement> {
-  const element = document.createElement(
-    'edge-app-devtools',
-  ) as EdgeAppDevToolsElement
-  document.body.append(element)
-  element.setAttribute('dev-server', '')
+  const element = mountDevServerTools()
   await vi.waitUntil(() => element.shadowRoot!.querySelector('form'))
   return element
 }
@@ -162,9 +162,8 @@ describe('<edge-app-devtools> settings form', () => {
     )
     const [, init] = fetchMock.mock.calls[1] as [string, RequestInit]
     expect(init.method).toBe('POST')
-    expect(JSON.parse(init.body as string)).toMatchObject({
-      settings: { state: 'Ohio', site_id: '' },
-      metadata: { location: 'Chicago', tags: ['Lobby'] },
+    expect(JSON.parse(init.body as string)).toEqual({
+      settings: { state: 'Ohio' },
     })
     expect(root.querySelector('.status')!.textContent).toBe(
       "Couldn't save: Unknown setting: x.",
@@ -173,9 +172,18 @@ describe('<edge-app-devtools> settings form', () => {
       root.querySelector<HTMLButtonElement>('[type="submit"]')!.disabled,
     ).toBe(false)
   })
+  test('does not post when nothing changed', async () => {
+    const element = await mountWithDevServer()
+    const root = element.shadowRoot!
+    root.querySelector('form')!.requestSubmit()
+
+    expect(root.querySelector('.status')!.textContent).toBe(
+      'No changes to save.',
+    )
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
 })
 
-// eslint-disable-next-line max-lines-per-function
 describe('<edge-app-devtools> dev server status and controls', () => {
   useDevServerMocks()
 
@@ -239,11 +247,7 @@ describe('<edge-app-devtools> dev server status and controls', () => {
   })
 
   test('the dev server element starts collapsed and remembers the choice', async () => {
-    const element = Object.assign(
-      document.createElement('edge-app-devtools') as EdgeAppDevToolsElement,
-      { collapsedByDefault: true },
-    )
-    document.body.append(element)
+    const element = mountDevServerTools()
     const root = element.shadowRoot!
     const button = root.querySelector<HTMLButtonElement>('.collapse')!
     expect(root.querySelector<HTMLElement>('.info-panel__body')!.hidden).toBe(
@@ -257,5 +261,140 @@ describe('<edge-app-devtools> dev server status and controls', () => {
       false,
     )
     expect(sessionStorage.getItem('screenly-devtools:collapsed')).toBe('false')
+  })
+})
+
+describe('changedFields', () => {
+  test('keeps only settings and metadata that differ', () => {
+    expect(
+      changedFields(
+        {
+          settings: { a: '1', b: 'false' },
+          metadata: { location: 'X', coordinates: [1, 2], tags: ['t'] },
+        },
+        {
+          settings: { a: '1', b: 'true' },
+          metadata: { location: 'X', coordinates: [1, 3], tags: ['t'] },
+        },
+      ),
+    ).toEqual({ settings: { b: 'true' }, metadata: { coordinates: [1, 3] } })
+  })
+
+  test('returns an empty update when nothing changed', () => {
+    const same = { settings: { a: '1' }, metadata: { location: 'X' } }
+    expect(changedFields(same, structuredClone(same))).toEqual({})
+  })
+})
+
+function useMountMocks() {
+  beforeEach(() => {
+    sessionStorage.clear()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(() => {})),
+    )
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    document.body.innerHTML = ''
+    window.history.replaceState(null, '', '/')
+  })
+}
+
+describe('<edge-app-devtools> visibility', () => {
+  useMountMocks()
+
+  test('stays hidden without the dev-server attribute, even with ?dev=true', () => {
+    window.history.replaceState(null, '', '/?dev=true')
+    const element = document.createElement(
+      'edge-app-devtools',
+    ) as EdgeAppDevToolsElement
+    document.body.append(element)
+
+    expect(window.location.hostname).toBe('localhost')
+    expect(element.style.display).toBe('none')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'd' }))
+    expect(element.style.display).toBe('none')
+  })
+
+  test('removing the dev-server attribute hides it and stops the D key', () => {
+    const element = mountDevServerTools()
+    element.removeAttribute('dev-server')
+
+    expect(element.style.display).toBe('none')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'd' }))
+    expect(element.style.display).toBe('none')
+  })
+
+  test('clicking the header toggles the body', () => {
+    const element = mountDevServerTools()
+    const root = element.shadowRoot!
+    const body = root.querySelector<HTMLElement>('.info-panel__body')!
+    expect(body.hidden).toBe(true)
+
+    root.querySelector<HTMLElement>('.info-panel__title')!.click()
+    expect(body.hidden).toBe(false)
+    root.querySelector<HTMLButtonElement>('.collapse')!.click()
+    expect(body.hidden).toBe(true)
+  })
+})
+
+describe('<edge-app-devtools> mounting', () => {
+  useMountMocks()
+
+  test('connects a section attached after the dev-server attribute', () => {
+    const element = document.createElement(
+      'edge-app-devtools',
+    ) as EdgeAppDevToolsElement
+    element.setAttribute('dev-server', '')
+    document.body.append(element)
+    const section = {
+      element: document.createElement('div'),
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+    }
+
+    element.attachSection(section)
+
+    expect(section.connect).toHaveBeenCalledTimes(1)
+    expect(element.hasSection).toBe(true)
+  })
+
+  test('mounting twice keeps one panel', () => {
+    mountDevServerTools()
+    const element = mountDevServerTools()
+    expect(element.shadowRoot!.querySelectorAll('.dev-server')).toHaveLength(1)
+  })
+
+  test('reuses an element the app placed itself', () => {
+    const own = document.createElement('edge-app-devtools')
+    own.setAttribute('reference-width', '1080')
+    document.body.append(own)
+
+    const element = mountDevServerTools()
+
+    expect(element).toBe(own)
+    expect(document.querySelectorAll('edge-app-devtools')).toHaveLength(1)
+    expect(element.style.display).toBe('block')
+    expect(element.shadowRoot!.querySelector('.dev-server')).not.toBeNull()
+  })
+})
+
+describe('production bundle boundary', () => {
+  test('dev-tools.ts only type-imports the dev server panel', () => {
+    const source = readFileSync(
+      path.resolve('src/components/dev-tools/dev-tools.ts'),
+      'utf8',
+    )
+    const panelImports = source
+      .split('\n')
+      .filter((line) =>
+        /dev-server-panel|settings-form|dev-server-entry/.test(line),
+      )
+    expect(panelImports.length).toBeGreaterThan(0)
+    for (const line of panelImports) {
+      expect(line).toMatch(/^(import|export) type /)
+    }
   })
 })

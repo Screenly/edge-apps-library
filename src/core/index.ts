@@ -16,6 +16,9 @@ import '../components/register.js'
  *   enableDevTools: true,
  * })
  * ```
+ *
+ * `enableDevTools` passes the reference size to `<edge-app-devtools>`. The
+ * panel only shows under `npm run dev`; elsewhere it stays hidden.
  */
 export function initEdgeApp(
   containerId: string,
@@ -80,9 +83,10 @@ export function initEdgeApp(
   let devToolsEl: EdgeAppDevToolsElement | undefined
 
   if (options.enableDevTools) {
-    devToolsEl = document.createElement(
-      'edge-app-devtools',
-    ) as EdgeAppDevToolsElement
+    // The dev server may already have added the element; reuse it.
+    devToolsEl =
+      document.querySelector<EdgeAppDevToolsElement>('edge-app-devtools') ??
+      (document.createElement('edge-app-devtools') as EdgeAppDevToolsElement)
     devToolsEl.setAttribute('reference-width', String(options.referenceWidth))
     devToolsEl.setAttribute('reference-height', String(options.referenceHeight))
 
@@ -96,7 +100,7 @@ export function initEdgeApp(
     }) as EventListener)
 
     // Append to body (dev tools should be at root level)
-    document.body.appendChild(devToolsEl)
+    if (!devToolsEl.isConnected) document.body.appendChild(devToolsEl)
 
     // Update dev tools with initial scale after scaler is connected
     // Use a small delay to ensure scaler has calculated initial scale

@@ -171,10 +171,11 @@ describe('screenlyDevServer', () => {
     ])
   })
 
-  test('the injected script reuses an existing element', () => {
-    const script = devToolsInjectionScript('/lib/dev-tools.ts')
-    expect(script).toContain('import "/@fs/lib/dev-tools.ts"')
-    expect(script).toContain("document.querySelector('edge-app-devtools') ??")
-    expect(script).toContain("devTools.setAttribute('dev-server', '')")
+  test('the injected script mounts the panel from the dev-only entry', () => {
+    const script = devToolsInjectionScript('/lib/dev-server-entry.ts')
+    expect(script).toContain(
+      'import { mountDevServerTools } from "/@fs/lib/dev-server-entry.ts"',
+    )
+    expect(script).toContain('mountDevServerTools()')
   })
 })

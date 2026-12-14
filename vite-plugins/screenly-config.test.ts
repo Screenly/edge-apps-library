@@ -156,6 +156,16 @@ describe('generateMockData', () => {
     expect(config.settings.display_errors).toBe('true')
   })
 
+  test('reads quoted coordinates as numbers, like a device', () => {
+    fs.writeFileSync(
+      path.join(rootDir, 'mock-data.yml'),
+      "metadata:\n  coordinates:\n    - '37.3861'\n    - '-122.0839'\n",
+    )
+    expect(generateMockData(rootDir).metadata.coordinates).toEqual([
+      37.3861, -122.0839,
+    ])
+  })
+
   test('builds the dev tools config with fields, values and metadata', () => {
     fs.writeFileSync(
       path.join(rootDir, 'mock-data.yml'),

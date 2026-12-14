@@ -7,7 +7,10 @@ import {
   readSettingValues,
   saveDevServerConfig,
   type DevServerConfig,
+  type DevServerConfigUpdate,
 } from './settings-form.js'
+import { writeSession } from './session.js'
+import { devServerPanelStyles } from './dev-server-panel.styles.js'
 
 export type NetworkMode = 'online' | 'offline' | 'hang'
 
@@ -32,23 +35,6 @@ const RELOAD_FALLBACK_MS = 2000
 
 export type SignalTone = 'success' | 'warning' | 'neutral'
 export type SignalStatus = { text: string; tone: SignalTone }
-
-export function readSession(key: string): string | null {
-  try {
-    return window.sessionStorage.getItem(key)
-  } catch {
-    return null
-  }
-}
-
-export function writeSession(key: string, value: string | null) {
-  try {
-    if (value === null) window.sessionStorage.removeItem(key)
-    else window.sessionStorage.setItem(key, value)
-  } catch {
-    // Storage can be blocked; the panel still works without it.
-  }
-}
 
 function timing(at: number, calls: number): string {
   return calls > 1 ? `${at} ms · ${calls} calls` : `${at} ms`
@@ -131,6 +117,7 @@ export class DevServerPanel {
   private skipStatus: HTMLElement
   private settingsHost: HTMLElement
   private config: DevServerConfig | null = null
+  private initial: DevServerConfigUpdate | null = null
   private loading = false
   private onSignal = () => this.renderSignals()
 
@@ -138,6 +125,9 @@ export class DevServerPanel {
     this.element = document.createElement('div')
     this.element.className = 'dev-server'
     this.element.innerHTML = SECTION_HTML
+    const style = document.createElement('style')
+    style.textContent = devServerPanelStyles
+    this.element.prepend(style)
     this.readyStatus = this.element.querySelector('.ready-status')!
     this.skipStatus = this.element.querySelector('.skip-status')!
     this.settingsHost = this.element.querySelector('.settings')!
@@ -246,21 +236,25 @@ export class DevServerPanel {
 
     this.settingsHost.classList.remove('status--error')
     this.settingsHost.replaceChildren(form)
+    this.initial = readForm(form)
   }
 
   private async save(form: HTMLFormElement, status: HTMLElement) {
     if (!form.reportValidity()) return
 
+    const update = changedFields(this.initial ?? {}, readForm(form))
+    status.classList.remove('status--error')
+    if (!update.settings && !update.metadata) {
+      status.textContent = 'No changes to save.'
+      return
+    }
+
     const submit = form.querySelector<HTMLButtonElement>('[type="submit"]')!
     submit.disabled = true
-    status.classList.remove('status--error')
     status.textContent = 'Saving…'
 
     try {
-      await saveDevServerConfig({
-        settings: readSettingValues(form),
-        metadata: readMetadataValues(form),
-      })
+      await saveDevServerConfig(update)
       status.textContent = 'Saved to mock-data.yml. Reloading…'
       // Fallback for when the dev server's reload websocket isn't connected
       window.setTimeout(() => window.location.reload(), RELOAD_FALLBACK_MS)
@@ -271,6 +265,43 @@ export class DevServerPanel {
       submit.disabled = false
     }
   }
+}
+
+function readForm(form: HTMLFormElement): DevServerConfigUpdate {
+  return {
+    settings: readSettingValues(form),
+    metadata: readMetadataValues(form),
+  }
+}
+
+function changedEntries<T extends object>(
+  before: T | undefined,
+  after: T | undefined,
+): Partial<T> | undefined {
+  const changed = Object.entries(after ?? {}).filter(
+    ([key, value]) =>
+      JSON.stringify(value) !==
+      JSON.stringify((before as Record<string, unknown> | undefined)?.[key]),
+  )
+  return changed.length > 0
+    ? (Object.fromEntries(changed) as Partial<T>)
+    : undefined
+}
+
+/**
+ * Only fields the user changed, compared with the form as first rendered, so
+ * `mock-data.yml` keeps only real overrides and later manifest defaults apply.
+ */
+export function changedFields(
+  before: DevServerConfigUpdate,
+  after: DevServerConfigUpdate,
+): DevServerConfigUpdate {
+  const update: DevServerConfigUpdate = {}
+  const settings = changedEntries(before.settings, after.settings)
+  const metadata = changedEntries(before.metadata, after.metadata)
+  if (settings) update.settings = settings as Record<string, string>
+  if (metadata) update.metadata = metadata
+  return update
 }
 
 function group(title: string, rows: HTMLElement[], open = true) {

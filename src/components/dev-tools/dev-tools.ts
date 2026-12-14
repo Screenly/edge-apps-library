@@ -1,12 +1,17 @@
 import { devToolsStyles } from './dev-tools.styles.js'
-import {
-  DevServerPanel,
-  readSession,
-  writeSession,
-  type NetworkMode,
-} from './dev-server-panel.js'
+import { readSession, writeSession } from './session.js'
 
 export type { NetworkMode, ScreenlyDevServerState } from './dev-server-panel.js'
+
+/**
+ * A section the dev server adds below the viewport info. The dev server
+ * attaches it, so production bundles don't include its code.
+ */
+export interface DevToolsSection {
+  readonly element: HTMLElement
+  connect(): void
+  disconnect(): void
+}
 
 const COLLAPSED_STORAGE_KEY = 'screenly-devtools:collapsed'
 
@@ -23,14 +28,13 @@ function isTypingTarget(event: KeyboardEvent): boolean {
  * <edge-app-devtools>
  *
  * Development overlay showing viewport, reference resolution, and scale.
- * Intended to be used alongside <auto-scaler>. Listens for the
- * `scalechange` event dispatched by the scaler.
+ * Listens for the `scalechange` event dispatched by <auto-scaler>.
  *
- * Usage:
+ * It stays hidden unless it has the `dev-server` attribute, which only the
+ * Vite dev server (`edge-apps-scripts dev`) sets. The dev server adds the
+ * element to every page it serves, so apps need no markup. To set the
+ * reference size, add the element yourself; the dev server reuses it:
  * ```html
- * <auto-scaler reference-width="1920" reference-height="1080">
- *   <!-- app content -->
- * </auto-scaler>
  * <edge-app-devtools reference-width="1920" reference-height="1080"></edge-app-devtools>
  * ```
  */
@@ -43,7 +47,7 @@ export class EdgeAppDevToolsElement extends HTMLElement {
   private collapseButton!: HTMLButtonElement
   private badges!: HTMLSpanElement
   private infoSection!: HTMLElement
-  private devServerPanel: DevServerPanel | null = null
+  private section: DevToolsSection | null = null
 
   public collapsedByDefault = false
 
@@ -98,6 +102,14 @@ export class EdgeAppDevToolsElement extends HTMLElement {
       this.setCollapsed(collapsed)
       writeSession(COLLAPSED_STORAGE_KEY, String(collapsed))
     })
+    // The whole header toggles on click; the button stays the keyboard control.
+    this.infoPanel
+      .querySelector('.info-panel__header')!
+      .addEventListener('click', (event) => {
+        if (!this.collapseButton.contains(event.target as Node)) {
+          this.collapseButton.click()
+        }
+      })
 
     shadow.append(style, this.infoPanel)
   }
@@ -106,21 +118,19 @@ export class EdgeAppDevToolsElement extends HTMLElement {
     this.upgradeProperty('referenceWidth')
     this.upgradeProperty('referenceHeight')
 
-    if (!this.isDevelopmentMode() && !this.hasAttribute('dev-server')) {
-      // In production we keep the element present but hidden
-      this.hide()
-      return
-    }
-
-    this.start()
     if (this.hasAttribute('dev-server')) this.setUpDevServer()
+    else this.hide()
   }
 
   disconnectedCallback() {
+    this.stop()
+  }
+
+  private stop() {
     this.started = false
     window.removeEventListener('resize', this.boundOnResize)
     window.removeEventListener('keydown', this.boundOnKeyDown)
-    this.devServerPanel?.disconnect()
+    this.section?.disconnect()
     document.removeEventListener(
       'scalechange',
       this.boundOnScaleChange as EventListener,
@@ -134,20 +144,15 @@ export class EdgeAppDevToolsElement extends HTMLElement {
   ) {
     if (!this.isConnected) return
     if (name === 'dev-server') {
-      if (this.hasAttribute('dev-server')) this.setUpDevServer()
+      if (this.hasAttribute('dev-server')) {
+        this.setUpDevServer()
+      } else {
+        this.stop()
+        this.hide()
+      }
       return
     }
     this.updateInfo()
-  }
-
-  private isDevelopmentMode(): boolean {
-    const meta = import.meta as { env?: { DEV?: boolean } }
-    return (
-      meta.env?.DEV ||
-      window.location.hostname === 'localhost' ||
-      window.location.hostname === '127.0.0.1' ||
-      window.location.search.includes('dev=true')
-    )
   }
 
   private upgradeProperty(prop: string) {
@@ -206,23 +211,31 @@ export class EdgeAppDevToolsElement extends HTMLElement {
 
   private setUpDevServer() {
     this.start()
-    if (!this.devServerPanel) {
-      this.devServerPanel = new DevServerPanel((network) =>
-        this.showNetwork(network),
-      )
-      this.infoSection.after(this.devServerPanel.element)
-    }
-    this.devServerPanel.connect()
+    this.section?.connect()
   }
 
-  private showNetwork(network: NetworkMode) {
+  /** Whether the dev server's section is attached. */
+  public get hasSection(): boolean {
+    return this.section !== null
+  }
+
+  /** Adds the dev server's section. Only the first call has an effect. */
+  public attachSection(section: DevToolsSection) {
+    if (this.section) return
+    this.section = section
+    this.infoSection.after(section.element)
+    if (this.isConnected && this.hasAttribute('dev-server')) section.connect()
+  }
+
+  /** Shows a badge next to the title, or clears it when `text` is null. */
+  public setBadge(text: string | null) {
     this.badges.replaceChildren(
-      ...(network === 'online'
+      ...(text === null
         ? []
         : [
             Object.assign(document.createElement('span'), {
               className: 'badge',
-              textContent: network,
+              textContent: text,
             }),
           ]),
     )

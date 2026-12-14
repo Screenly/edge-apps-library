@@ -154,6 +154,19 @@ function readMockData(mockDataPath: string): Record<string, unknown> | null {
   return isPlainObject(parsedMockData) ? parsedMockData : null
 }
 
+// The CLI writes coordinates as quoted strings; a device gives numbers.
+function toCoordinates(value: unknown): [number, number] | undefined {
+  if (!Array.isArray(value) || value.length !== 2) return undefined
+  const numbers = value.map((part) =>
+    typeof part === 'string' && part.trim() !== '' ? Number(part) : part,
+  )
+  return numbers.every(
+    (part) => typeof part === 'number' && Number.isFinite(part),
+  )
+    ? (numbers as [number, number])
+    : undefined
+}
+
 function applyMockDataOverrides(
   mockDataPath: string,
   screenlyConfig: BaseScreenlyMockData,
@@ -165,6 +178,8 @@ function applyMockDataOverrides(
 
   if (isPlainObject(metadata)) {
     Object.assign(screenlyConfig.metadata, metadata)
+    const coordinates = toCoordinates(metadata.coordinates)
+    if (coordinates) screenlyConfig.metadata.coordinates = coordinates
   }
   if (isPlainObject(settings)) {
     for (const [key, value] of Object.entries(settings)) {

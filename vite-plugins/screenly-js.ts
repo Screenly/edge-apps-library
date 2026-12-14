@@ -26,10 +26,15 @@ const DEV_SERVER_STATE = `
           ? signal.reason
           : new DOMException('The operation was aborted.', 'AbortError')
       }
+      // Like native fetch, report every failure as a rejected promise, never a throw.
       window.fetch = function (input, init) {
-        var url = input instanceof Request ? input.url : String(input)
-        if (new URL(url, window.location.href).origin === window.location.origin) {
-          return realFetch(input, init)
+        try {
+          var url = input instanceof Request ? input.url : String(input)
+          if (new URL(url, window.location.href).origin === window.location.origin) {
+            return realFetch(input, init)
+          }
+        } catch (error) {
+          return Promise.reject(error)
         }
         var signal = (init && init.signal) || (input instanceof Request ? input.signal : null)
         if (signal && signal.aborted) return Promise.reject(abortError(signal))
