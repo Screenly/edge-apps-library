@@ -264,6 +264,29 @@ describe('screenly-config', () => {
     })
 
     it.each([
+      ['tags is a single word', 'Lobby'],
+      ['tags is blank', ''],
+      ['tags is a map', '{ floor: 1 }'],
+      ['a tag is a list', '[[lobby]]'],
+    ])('when %s, should keep the default tags and warn', (_case, tags) => {
+      writeMockData(rootDir, ['metadata:', `  tags: ${tags}`])
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+      expect(generateMockData(rootDir).metadata.tags).toEqual(
+        defaultScreenlyConfig.metadata.tags,
+      )
+      expect(warn).toHaveBeenCalledWith(
+        'Ignoring metadata.tags in mock-data.yml: expected a list of strings.',
+      )
+    })
+
+    it('when tags is an empty list, should pass no tags', () => {
+      writeMockData(rootDir, ['metadata:', '  tags: []'])
+
+      expect(generateMockData(rootDir).metadata.tags).toEqual([])
+    })
+
+    it.each([
       ['the latitude is out of range', '[91, 0]'],
       ['the longitude is out of range', '[0, 181]'],
       ['there is one value', '[1]'],

@@ -226,6 +226,17 @@ function applyCoordinates(
   screenlyConfig.metadata.coordinates = coordinates
 }
 
+function applyTags(value: unknown, screenlyConfig: BaseScreenlyMockData): void {
+  if (value === undefined) return
+  if (!Array.isArray(value) || !value.every((tag) => typeof tag === 'string')) {
+    console.warn(
+      'Ignoring metadata.tags in mock-data.yml: expected a list of strings.',
+    )
+    return
+  }
+  screenlyConfig.metadata.tags = value
+}
+
 function applyMockDataOverrides(
   mockDataPath: string,
   screenlyConfig: BaseScreenlyMockData,
@@ -236,9 +247,10 @@ function applyMockDataOverrides(
   const { metadata, settings, cors_proxy_url } = mockData
 
   if (isPlainObject(metadata)) {
-    const { coordinates, ...rest } = metadata
+    const { coordinates, tags, ...rest } = metadata
     Object.assign(screenlyConfig.metadata, rest)
     applyCoordinates(coordinates, screenlyConfig)
+    applyTags(tags, screenlyConfig)
   }
   if (isPlainObject(settings)) {
     for (const [key, value] of Object.entries(settings)) {
