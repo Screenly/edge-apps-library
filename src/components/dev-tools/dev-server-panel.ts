@@ -51,6 +51,10 @@ export function describeSkipSignal(
   return { text: 'Not called', tone: 'neutral' }
 }
 
+function currentNetwork(): string {
+  return window.__screenlyDevServer?.network ?? 'online'
+}
+
 const SECTION_HTML = `
   <div class="signals">
     <div class="signal">
@@ -64,12 +68,15 @@ const SECTION_HTML = `
   </div>
   <fieldset aria-describedby="devtools-network-help">
     <legend>Network</legend>
-    <div class="segmented">
-      <label><input type="radio" name="network" value="online"><span>Online</span></label>
-      <label><input type="radio" name="network" value="offline"><span>Offline</span></label>
-      <label><input type="radio" name="network" value="hang"><span>Hang</span></label>
+    <div class="network">
+      <div class="segmented">
+        <label><input type="radio" name="network" value="online"><span>Online</span></label>
+        <label><input type="radio" name="network" value="offline"><span>Offline</span></label>
+        <label><input type="radio" name="network" value="hang"><span>Hang</span></label>
+      </div>
+      <button type="button" class="network-apply" disabled>Apply</button>
     </div>
-    <p class="help" id="devtools-network-help">Offline rejects cross-origin fetch calls. Hang keeps them pending until they are aborted. Reloads the page.</p>
+    <p class="help" id="devtools-network-help">Offline rejects cross-origin fetch calls. Hang keeps them pending until they are aborted. Apply reloads the page.</p>
   </fieldset>
   <div class="settings"><p class="help" role="status">Loading settings…</p></div>
 `
@@ -95,10 +102,21 @@ export class DevServerPanel {
     this.skipStatus = this.element.querySelector('.skip-status')!
     this.settingsHost = this.element.querySelector('.settings')!
 
+    // Arrow keys check each radio in turn, so picking a mode only selects it;
+    // Apply reloads the page into it.
+    const apply =
+      this.element.querySelector<HTMLButtonElement>('.network-apply')!
     this.element.addEventListener('change', (event) => {
       const input = event.target as HTMLInputElement
       if (input.type !== 'radio' || input.name !== 'network') return
-      let stored: string | null = input.value
+      apply.disabled = input.value === currentNetwork()
+    })
+    apply.addEventListener('click', () => {
+      const picked = this.element.querySelector<HTMLInputElement>(
+        'input[name="network"]:checked',
+      )
+      if (!picked) return
+      let stored: string | null = picked.value
       if (stored === 'online') stored = null
       writeSession(NETWORK_STORAGE_KEY, stored)
       window.location.reload()
@@ -110,11 +128,12 @@ export class DevServerPanel {
       window.removeEventListener(type, this.onSignal)
       window.addEventListener(type, this.onSignal)
     }
-    const network = window.__screenlyDevServer?.network ?? 'online'
     const input = this.element.querySelector<HTMLInputElement>(
-      `input[name="network"][value="${network}"]`,
+      `input[name="network"][value="${currentNetwork()}"]`,
     )
     if (input) input.checked = true
+    this.element.querySelector<HTMLButtonElement>('.network-apply')!.disabled =
+      true
     this.renderSignals()
     void this.load()
   }

@@ -302,14 +302,43 @@ describe('dev-server-panel', () => {
     })
 
     describe('network mode', () => {
-      it('when a mode is picked, should store it for the next page load', async () => {
+      function pick(panel: DevServerPanel, mode: string) {
+        panel.element
+          .querySelector<HTMLInputElement>(
+            `input[name="network"][value="${mode}"]`,
+          )!
+          .click()
+      }
+
+      function applyButton(panel: DevServerPanel) {
+        return panel.element.querySelector<HTMLButtonElement>('.network-apply')!
+      }
+
+      it('when a mode is picked, should enable Apply but not store it yet', async () => {
         const panel = await connectPanel()
-        const radio = panel.element.querySelector<HTMLInputElement>(
-          'input[name="network"][value="hang"]',
-        )!
+
+        pick(panel, 'offline')
+        pick(panel, 'hang')
+
+        expect(applyButton(panel).disabled).toBe(false)
+        expect(sessionStorage.getItem(NETWORK_STORAGE_KEY)).toBeNull()
+      })
+
+      it('when the current mode is picked again, should disable Apply', async () => {
+        const panel = await connectPanel()
+
+        pick(panel, 'hang')
+        pick(panel, 'online')
+
+        expect(applyButton(panel).disabled).toBe(true)
+      })
+
+      it('when Apply is pressed, should store the picked mode for the next page load', async () => {
+        const panel = await connectPanel()
+        pick(panel, 'hang')
 
         try {
-          radio.click()
+          applyButton(panel).click()
         } catch {
           // jsdom can't reload the page
         }

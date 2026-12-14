@@ -66,6 +66,13 @@ export const devServerPanelStyles = `
     margin-bottom: 6px;
   }
 
+  .network {
+    display: flex;
+    gap: 8px;
+  }
+
+  .network .segmented { flex: 1; }
+
   .segmented {
     display: flex;
     gap: 2px;
