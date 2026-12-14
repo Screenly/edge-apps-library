@@ -34,22 +34,26 @@ function validateSettings(
 function validateMetadataField(
   key: string,
   value: unknown,
-): string | undefined {
+): Validated<unknown> {
   switch (key) {
     case 'location':
     case 'screen_name':
     case 'hostname':
-      return typeof value === 'string' ? undefined : `${key} must be a string.`
+      if (typeof value !== 'string')
+        return { error: `${key} must be a string.` }
+      return { value }
     case 'coordinates':
-      return isCoordinates(value)
-        ? undefined
-        : 'coordinates must be [latitude, longitude].'
+      if (!isCoordinates(value)) {
+        return { error: 'coordinates must be [latitude, longitude].' }
+      }
+      return { value }
     case 'tags':
-      return Array.isArray(value) && value.every((t) => typeof t === 'string')
-        ? undefined
-        : 'tags must be a list of strings.'
+      if (!Array.isArray(value) || !value.every((t) => typeof t === 'string')) {
+        return { error: 'tags must be a list of strings.' }
+      }
+      return { value }
     default:
-      return `Unknown metadata field: ${key}.`
+      return { error: `Unknown metadata field: ${key}.` }
   }
 }
 
@@ -59,8 +63,8 @@ function validateMetadata(
   if (!isPlainObject(metadata))
     return { error: '`metadata` must be an object.' }
   for (const [key, value] of Object.entries(metadata)) {
-    const error = validateMetadataField(key, value)
-    if (error) return { error }
+    const result = validateMetadataField(key, value)
+    if ('error' in result) return result
   }
   return { value: metadata as Partial<EditableMetadata> }
 }
@@ -68,26 +72,26 @@ function validateMetadata(
 export function validateConfigUpdate(
   body: unknown,
   allowedSettings: string[],
-): DevServerConfigUpdate | string {
-  if (!isPlainObject(body)) return 'Expected a JSON object.'
+): Validated<DevServerConfigUpdate> {
+  if (!isPlainObject(body)) return { error: 'Expected a JSON object.' }
   const { settings, metadata, ...rest } = body
   const unknownKeys = Object.keys(rest)
   if (unknownKeys.length > 0) {
-    return `Unknown fields: ${unknownKeys.join(', ')}.`
+    return { error: `Unknown fields: ${unknownKeys.join(', ')}.` }
   }
 
   const update: DevServerConfigUpdate = {}
   if (settings !== undefined) {
     const result = validateSettings(settings, allowedSettings)
-    if ('error' in result) return result.error
+    if ('error' in result) return result
     update.settings = result.value
   }
   if (metadata !== undefined) {
     const result = validateMetadata(metadata)
-    if ('error' in result) return result.error
+    if ('error' in result) return result
     update.metadata = result.value
   }
-  return update
+  return { value: update }
 }
 
 export function writeMockDataOverrides(

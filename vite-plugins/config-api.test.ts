@@ -21,7 +21,7 @@ describe('validateConfigUpdate', () => {
         tags: ['Lobby'],
       },
     }
-    expect(validateConfigUpdate(body, allowed)).toEqual(body)
+    expect(validateConfigUpdate(body, allowed)).toEqual({ value: body })
   })
 
   test.each([
@@ -38,7 +38,7 @@ describe('validateConfigUpdate', () => {
     [{ metadata: { tags: 'Lobby' } }, 'tags must be a list of strings.'],
     [{ metadata: { location: 1 } }, 'location must be a string.'],
   ])('rejects %j', (body, error) => {
-    expect(validateConfigUpdate(body, allowed)).toBe(error)
+    expect(validateConfigUpdate(body, allowed)).toEqual({ error })
   })
 })
 

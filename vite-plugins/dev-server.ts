@@ -49,13 +49,13 @@ async function handleConfigWrite(
   const allowed = describeManifestSettings(readManifest(rootDir)).map(
     (field) => field.key,
   )
-  const update = validateConfigUpdate(body, allowed)
-  if (typeof update === 'string') {
-    sendJson(res, 400, { error: update })
+  const result = validateConfigUpdate(body, allowed)
+  if ('error' in result) {
+    sendJson(res, 400, { error: result.error })
     return
   }
 
-  writeMockDataOverrides(path.resolve(rootDir, 'mock-data.yml'), update)
+  writeMockDataOverrides(path.resolve(rootDir, 'mock-data.yml'), result.value)
   // The file watcher sends the full reload; refresh the config now so a
   // request that beats it already sees the new values.
   refreshConfig()
