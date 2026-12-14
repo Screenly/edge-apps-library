@@ -1,4 +1,4 @@
-import { describe, test, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach } from 'vitest'
 import {
   createMetadataRows,
   createSettingRows,
@@ -33,8 +33,28 @@ function render(rows: HTMLElement[]): HTMLFormElement {
   return form
 }
 
-describe('groupSettingFields', () => {
-  test('orders by display_order, then manifest order, and splits advanced', () => {
+const stateField = field('state', {
+  input: 'select',
+  options: [
+    { label: 'Everywhere', value: 'all' },
+    { label: 'Ohio', value: 'Ohio' },
+  ],
+})
+
+const apiKeyField = field('api_key', {
+  type: 'secret',
+  input: 'secret',
+  title: 'API key',
+  help_text: 'From the vendor.',
+  is_global: true,
+})
+
+describe('settings-form', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  describe('groupSettingFields', () => {
     const { basic, advanced } = groupSettingFields([
       field('no_order_a'),
       field('second', { display_order: 2 }),
@@ -42,145 +62,140 @@ describe('groupSettingFields', () => {
       field('no_order_b'),
       field('first', { display_order: 1 }),
     ])
-    expect(basic.map((f) => f.key)).toEqual([
-      'first',
-      'second',
-      'no_order_a',
-      'no_order_b',
-    ])
-    expect(advanced.map((f) => f.key)).toEqual(['advanced_first'])
-  })
-})
 
-function useCleanBody() {
-  afterEach(() => {
-    document.body.innerHTML = ''
-  })
-}
+    it('when fields have a display_order, should sort by it, then by manifest order', () => {
+      expect(basic.map((f) => f.key)).toEqual([
+        'first',
+        'second',
+        'no_order_a',
+        'no_order_b',
+      ])
+    })
 
-describe('createSettingRows inputs', () => {
-  useCleanBody()
-
-  test('renders a dropdown for select settings', () => {
-    const form = render(
-      createSettingRows(
-        [
-          field('state', {
-            input: 'select',
-            options: [
-              { label: 'Everywhere', value: 'all' },
-              { label: 'Ohio', value: 'Ohio' },
-            ],
-          }),
-        ],
-        { state: 'Ohio' },
-      ),
-    )
-    const select = form.querySelector('select')!
-    expect(select.value).toBe('Ohio')
-    expect([...select.options].map((o) => o.textContent)).toEqual([
-      'Everywhere',
-      'Ohio',
-    ])
-  })
-
-  test('keeps a current value that is not one of the options', () => {
-    const form = render(
-      createSettingRows(
-        [
-          field('state', {
-            input: 'select',
-            options: [{ label: 'Everywhere', value: 'all' }],
-          }),
-        ],
-        { state: 'Atlantis' },
-      ),
-    )
-    expect(form.querySelector('select')!.value).toBe('Atlantis')
-  })
-
-  test('renders a switch for boolean settings', () => {
-    const form = render(
-      createSettingRows([field('display_errors', { input: 'boolean' })], {
-        display_errors: 'TRUE',
-      }),
-    )
-    const input = form.querySelector('input')!
-    expect(input.type).toBe('checkbox')
-    expect(input.getAttribute('role')).toBe('switch')
-    expect(input.checked).toBe(true)
-  })
-})
-
-describe('createSettingRows labels and values', () => {
-  useCleanBody()
-
-  test('masks secrets and labels every input', () => {
-    const form = render(
-      createSettingRows(
-        [
-          field('api_key', {
-            type: 'secret',
-            input: 'secret',
-            title: 'API key',
-            help_text: 'From the vendor.',
-            is_global: true,
-          }),
-        ],
-        { api_key: 'abc' },
-      ),
-    )
-    const input = form.querySelector('input')!
-    expect(input.type).toBe('password')
-    expect(input.labels?.[0].textContent).toBe('API keyglobal')
-    expect(
-      document.getElementById(input.getAttribute('aria-describedby')!)!
-        .textContent,
-    ).toBe('From the vendor.')
-  })
-
-  test('falls back to the default value and reads values back as strings', () => {
-    const form = render(
-      createSettingRows(
-        [
-          field('county', { default_value: 'Cook' }),
-          field('display_errors', { input: 'boolean' }),
-        ],
-        { display_errors: 'false' },
-      ),
-    )
-    form.querySelector<HTMLInputElement>('[type="checkbox"]')!.click()
-    expect(readSettingValues(form)).toEqual({
-      county: 'Cook',
-      display_errors: 'true',
+    it('when a field is advanced, should put it in the advanced group', () => {
+      expect(advanced.map((f) => f.key)).toEqual(['advanced_first'])
     })
   })
-})
 
-describe('metadata rows', () => {
-  afterEach(() => {
-    document.body.innerHTML = ''
+  describe('createSettingRows', () => {
+    it('when a setting is a select, should render its options', () => {
+      const form = render(createSettingRows([stateField], { state: 'Ohio' }))
+      const select = form.querySelector('select')!
+
+      expect([...select.options].map((o) => [o.value, o.textContent])).toEqual([
+        ['all', 'Everywhere'],
+        ['Ohio', 'Ohio'],
+      ])
+      expect(select.value).toBe('Ohio')
+    })
+
+    it('when the current value is not an option, should add and select it', () => {
+      const form = render(
+        createSettingRows([stateField], { state: 'Atlantis' }),
+      )
+      const select = form.querySelector('select')!
+
+      expect([...select.options].map((o) => o.value)).toEqual([
+        'Atlantis',
+        'all',
+        'Ohio',
+      ])
+      expect(select.value).toBe('Atlantis')
+    })
+
+    it('when a setting is a boolean, should render a checked switch for TRUE', () => {
+      const form = render(
+        createSettingRows([field('display_errors', { input: 'boolean' })], {
+          display_errors: 'TRUE',
+        }),
+      )
+      const input = form.querySelector('input')!
+
+      expect(input.type).toBe('checkbox')
+      expect(input.getAttribute('role')).toBe('switch')
+      expect(input.checked).toBe(true)
+    })
+
+    it('when a setting is a secret, should mask it', () => {
+      const form = render(createSettingRows([apiKeyField], { api_key: 'abc' }))
+
+      expect(form.querySelector('input')!.type).toBe('password')
+    })
+
+    it('when a setting is global, should tag its label', () => {
+      const form = render(createSettingRows([apiKeyField], { api_key: 'abc' }))
+
+      expect(form.querySelector('input')!.labels?.[0].textContent).toBe(
+        'API keyglobal',
+      )
+    })
+
+    it('when a setting has help text, should describe the input with it', () => {
+      const form = render(createSettingRows([apiKeyField], { api_key: 'abc' }))
+      const input = form.querySelector('input')!
+
+      expect(
+        document.getElementById(input.getAttribute('aria-describedby')!)!
+          .textContent,
+      ).toBe('From the vendor.')
+    })
+
+    it('when a setting has no value, should use its default value', () => {
+      const form = render(
+        createSettingRows([field('county', { default_value: 'Cook' })], {}),
+      )
+
+      expect(form.querySelector('input')!.value).toBe('Cook')
+    })
   })
 
-  test('round-trip location, coordinates and tags', () => {
-    const form = render(
-      createMetadataRows({
-        coordinates: [41.88, -87.63],
-        hostname: 'dev',
-        screen_name: 'Lobby',
-        hardware: 'x86',
-        location: 'Chicago',
-        screenly_version: 'dev',
-        tags: ['Lobby', 'North'],
-      }),
-    )
-    form.querySelector<HTMLInputElement>('[name="tags"]')!.value =
-      ' Lobby , , South '
-    expect(readMetadataValues(form)).toEqual({
+  describe('readSettingValues', () => {
+    it('when a switch is toggled, should read it back as a string', () => {
+      const form = render(
+        createSettingRows(
+          [field('county'), field('display_errors', { input: 'boolean' })],
+          { county: 'Cook', display_errors: 'false' },
+        ),
+      )
+
+      form.querySelector<HTMLInputElement>('[type="checkbox"]')!.click()
+
+      expect(readSettingValues(form)).toEqual({
+        county: 'Cook',
+        display_errors: 'true',
+      })
+    })
+  })
+
+  describe('createMetadataRows and readMetadataValues', () => {
+    const metadata = {
+      coordinates: [41.88, -87.63] as [number, number],
+      hostname: 'dev',
       screen_name: 'Lobby',
+      hardware: 'x86',
       location: 'Chicago',
-      coordinates: [41.88, -87.63],
-      tags: ['Lobby', 'South'],
+      screenly_version: 'dev',
+      tags: ['Lobby', 'North'],
+    }
+
+    it('when nothing is edited, should read back the editable metadata', () => {
+      const form = render(createMetadataRows(metadata))
+
+      expect(readMetadataValues(form)).toEqual({
+        screen_name: 'Lobby',
+        location: 'Chicago',
+        coordinates: [41.88, -87.63],
+        tags: ['Lobby', 'North'],
+      })
+    })
+
+    it('when tags are typed with spaces and blanks, should trim and drop them', () => {
+      const form = render(createMetadataRows(metadata))
+
+      form.querySelector<HTMLInputElement>('[name="tags"]')!.value =
+        ' Lobby , , South '
+
+      expect(readMetadataValues(form).tags).toEqual(['Lobby', 'South'])
     })
   })
 })

@@ -1,4 +1,4 @@
-import { describe, test, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import type { IncomingMessage, ServerResponse } from 'http'
 import { Readable } from 'stream'
 import fs from 'fs'
@@ -53,174 +53,212 @@ function response(): {
   return { res: res as unknown as ServerResponse, done }
 }
 
-let rootDir: string
-let context: Parameters<typeof handleConfigRequest>[2]
-
-function useAppDir() {
-  beforeEach(() => {
-    rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'edge-app-'))
-    fs.writeFileSync(path.join(rootDir, 'screenly.yml'), MANIFEST)
-    let config = generateMockData(rootDir)
-    context = {
-      rootDir,
-      getConfig: () => config,
-      refreshConfig: () => {
-        config = generateMockData(rootDir, config)
-      },
-    }
-  })
-
-  afterEach(() => {
-    fs.rmSync(rootDir, { recursive: true, force: true })
-  })
+const JSON_FROM_DEV_SERVER = {
+  'content-type': 'application/json',
+  origin: 'http://localhost:5173',
 }
 
-describe('handleConfigRequest', () => {
-  useAppDir()
+describe('dev-server', () => {
+  describe('handleConfigRequest', () => {
+    let rootDir: string
+    let context: Parameters<typeof handleConfigRequest>[2]
 
-  test('GET returns the manifest fields and current values', async () => {
-    const { res, done } = response()
-    handleConfigRequest(request('GET'), res, context)
-    const { status, body } = await done
-    expect(status).toBe(200)
-    expect(body.values).toMatchObject({ state: 'all' })
-    expect(body.settings).toEqual([
-      expect.objectContaining({ key: 'state', input: 'string' }),
-    ])
-  })
-
-  test('POST writes mock-data.yml and returns the new values', async () => {
-    const { res, done } = response()
-    handleConfigRequest(
-      request('POST', JSON.stringify({ settings: { state: 'Ohio' } }), {
-        'content-type': 'application/json',
-        origin: 'http://localhost:5173',
-      }),
-      res,
-      context,
-    )
-    const { status, body } = await done
-    expect(status).toBe(200)
-    expect(body.values).toMatchObject({ state: 'Ohio' })
-    expect(fs.readFileSync(path.join(rootDir, 'mock-data.yml'), 'utf8')).toBe(
-      'settings:\n  state: Ohio\n',
-    )
-  })
-})
-
-describe('handleConfigRequest refusals', () => {
-  useAppDir()
-
-  test.each([
-    ['a form post', { 'content-type': 'text/plain' }],
-    [
-      'a client without an Origin header',
-      { 'content-type': 'application/json' },
-    ],
-    [
-      'another origin',
-      { 'content-type': 'application/json', origin: 'https://example.com' },
-    ],
-  ])('POST from %s is refused', async (_name, headers) => {
-    const { res, done } = response()
-    handleConfigRequest(
-      request('POST', JSON.stringify({ settings: { state: 'Ohio' } }), headers),
-      res,
-      context,
-    )
-    expect((await done).status).toBe(403)
-    expect(fs.existsSync(path.join(rootDir, 'mock-data.yml'))).toBe(false)
-  })
-
-  test('POST with an unknown setting is a 400', async () => {
-    const { res, done } = response()
-    handleConfigRequest(
-      request('POST', JSON.stringify({ settings: { theme: 'dark' } }), {
-        'content-type': 'application/json',
-        origin: 'http://localhost:5173',
-      }),
-      res,
-      context,
-    )
-    expect(await done).toEqual({
-      status: 400,
-      body: { error: 'Unknown setting: theme.' },
+    beforeEach(() => {
+      rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'edge-app-'))
+      fs.writeFileSync(path.join(rootDir, 'screenly.yml'), MANIFEST)
+      let config = generateMockData(rootDir)
+      context = {
+        rootDir,
+        getConfig: () => config,
+        refreshConfig: () => {
+          config = generateMockData(rootDir, config)
+        },
+      }
     })
-  })
 
-  test('other methods are a 405', async () => {
-    const { res, done } = response()
-    handleConfigRequest(request('DELETE'), res, context)
-    expect((await done).status).toBe(405)
-  })
-})
-
-describe('resolveDevToolsEntry', () => {
-  let libraryRoot: string
-  const srcEntry = () =>
-    path.join(libraryRoot, 'src/components/dev-tools/dev-server-entry.ts')
-  const distEntry = () =>
-    path.join(libraryRoot, 'dist/components/dev-tools/dev-server-entry.js')
-
-  beforeEach(() => {
-    libraryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'edge-apps-lib-'))
-    for (const entry of [srcEntry(), distEntry()]) {
-      fs.mkdirSync(path.dirname(entry), { recursive: true })
-      fs.writeFileSync(entry, '')
-    }
-  })
-
-  afterEach(() => {
-    fs.rmSync(libraryRoot, { recursive: true, force: true })
-  })
-
-  test('when an app is served, should load the entry from dist', () => {
-    expect(resolveDevToolsEntry('/apps/clock', libraryRoot)).toBe(distEntry())
-  })
-
-  test('when the library itself is served, should load the entry from src', () => {
-    expect(resolveDevToolsEntry(libraryRoot, libraryRoot)).toBe(srcEntry())
-  })
-
-  test('when dist has not been built, should return null', () => {
-    fs.rmSync(path.join(libraryRoot, 'dist'), { recursive: true })
-    expect(resolveDevToolsEntry('/apps/clock', libraryRoot)).toBeNull()
-  })
-})
-
-describe('screenlyDevServer', () => {
-  test('only runs in the dev server', () => {
-    expect(screenlyDevServer().apply).toBe('serve')
-  })
-
-  test('injects the dev tools into the page', () => {
-    const libraryRoot = path.resolve(__dirname, '..')
-    const plugin = screenlyDevServer()
-    const configureServer = plugin.configureServer as (server: unknown) => void
-    configureServer({
-      config: { root: libraryRoot },
-      watcher: { add: () => {}, on: () => {} },
-      middlewares: { use: () => {} },
-      ws: { send: () => {} },
+    afterEach(() => {
+      fs.rmSync(rootDir, { recursive: true, force: true })
     })
-    const hook = plugin.transformIndexHtml as () => unknown[]
-    expect(hook()).toEqual([
-      {
-        tag: 'script',
-        attrs: { type: 'module' },
-        children: devToolsInjectionScript(
-          resolveDevToolsEntry(libraryRoot) as string,
+
+    it('when the method is GET, should return the manifest fields and current values', async () => {
+      const { res, done } = response()
+
+      handleConfigRequest(request('GET'), res, context)
+
+      const { status, body } = await done
+      expect(status).toBe(200)
+      expect(body.values).toMatchObject({ state: 'all' })
+      expect(body.settings).toEqual([
+        expect.objectContaining({ key: 'state', input: 'string' }),
+      ])
+    })
+
+    it('when a valid POST arrives, should write mock-data.yml', async () => {
+      const { res, done } = response()
+
+      handleConfigRequest(
+        request(
+          'POST',
+          JSON.stringify({ settings: { state: 'Ohio' } }),
+          JSON_FROM_DEV_SERVER,
         ),
-        injectTo: 'body',
+        res,
+        context,
+      )
+      await done
+
+      expect(fs.readFileSync(path.join(rootDir, 'mock-data.yml'), 'utf8')).toBe(
+        'settings:\n  state: Ohio\n',
+      )
+    })
+
+    it('when a valid POST arrives, should return the new values', async () => {
+      const { res, done } = response()
+
+      handleConfigRequest(
+        request(
+          'POST',
+          JSON.stringify({ settings: { state: 'Ohio' } }),
+          JSON_FROM_DEV_SERVER,
+        ),
+        res,
+        context,
+      )
+
+      const { status, body } = await done
+      expect(status).toBe(200)
+      expect(body.values).toMatchObject({ state: 'Ohio' })
+    })
+
+    it.each([
+      ['it is a form post', { 'content-type': 'text/plain' }],
+      ['it has no Origin header', { 'content-type': 'application/json' }],
+      [
+        'it comes from another origin',
+        { 'content-type': 'application/json', origin: 'https://example.com' },
+      ],
+    ])(
+      'when a POST %s, should refuse it with a 403',
+      async (_case, headers) => {
+        const { res, done } = response()
+
+        handleConfigRequest(
+          request(
+            'POST',
+            JSON.stringify({ settings: { state: 'Ohio' } }),
+            headers,
+          ),
+          res,
+          context,
+        )
+
+        expect((await done).status).toBe(403)
+        expect(fs.existsSync(path.join(rootDir, 'mock-data.yml'))).toBe(false)
       },
-    ])
+    )
+
+    it('when a POST has an unknown setting, should refuse it with a 400', async () => {
+      const { res, done } = response()
+
+      handleConfigRequest(
+        request(
+          'POST',
+          JSON.stringify({ settings: { theme: 'dark' } }),
+          JSON_FROM_DEV_SERVER,
+        ),
+        res,
+        context,
+      )
+
+      expect(await done).toEqual({
+        status: 400,
+        body: { error: 'Unknown setting: theme.' },
+      })
+    })
+
+    it('when the method is not GET or POST, should return a 405', async () => {
+      const { res, done } = response()
+
+      handleConfigRequest(request('DELETE'), res, context)
+
+      expect((await done).status).toBe(405)
+    })
   })
 
-  test('the injected script mounts the panel from the dev-only entry', () => {
-    const script = devToolsInjectionScript('/lib/dev-server-entry.ts')
-    expect(script).toContain(
-      'import { mountDevServerTools } from "/@fs/lib/dev-server-entry.ts"',
-    )
-    expect(script).toContain('mountDevServerTools()')
+  describe('resolveDevToolsEntry', () => {
+    let libraryRoot: string
+    const srcEntry = () =>
+      path.join(libraryRoot, 'src/components/dev-tools/dev-server-entry.ts')
+    const distEntry = () =>
+      path.join(libraryRoot, 'dist/components/dev-tools/dev-server-entry.js')
+
+    beforeEach(() => {
+      libraryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'edge-apps-lib-'))
+      for (const entry of [srcEntry(), distEntry()]) {
+        fs.mkdirSync(path.dirname(entry), { recursive: true })
+        fs.writeFileSync(entry, '')
+      }
+    })
+
+    afterEach(() => {
+      fs.rmSync(libraryRoot, { recursive: true, force: true })
+    })
+
+    it('when an app is served, should load the entry from dist', () => {
+      expect(resolveDevToolsEntry('/apps/clock', libraryRoot)).toBe(distEntry())
+    })
+
+    it('when the library itself is served, should load the entry from src', () => {
+      expect(resolveDevToolsEntry(libraryRoot, libraryRoot)).toBe(srcEntry())
+    })
+
+    it('when dist has not been built, should return null', () => {
+      fs.rmSync(path.join(libraryRoot, 'dist'), { recursive: true })
+
+      expect(resolveDevToolsEntry('/apps/clock', libraryRoot)).toBeNull()
+    })
+  })
+
+  describe('devToolsInjectionScript', () => {
+    it('when given an entry path, should import and run mountDevServerTools from it', () => {
+      const script = devToolsInjectionScript('/lib/dev-server-entry.ts')
+
+      expect(script).toContain(
+        'import { mountDevServerTools } from "/@fs/lib/dev-server-entry.ts"',
+      )
+      expect(script).toContain('mountDevServerTools()')
+    })
+  })
+
+  describe('screenlyDevServer', () => {
+    it('should only run in the dev server', () => {
+      expect(screenlyDevServer().apply).toBe('serve')
+    })
+
+    it('when a page is served, should inject the dev tools script', () => {
+      const libraryRoot = path.resolve(__dirname, '..')
+      const plugin = screenlyDevServer()
+      const configureServer = plugin.configureServer as (
+        server: unknown,
+      ) => void
+      configureServer({
+        config: { root: libraryRoot },
+        watcher: { add: () => {}, on: () => {} },
+        middlewares: { use: () => {} },
+        ws: { send: () => {} },
+      })
+      const hook = plugin.transformIndexHtml as () => unknown[]
+
+      expect(hook()).toEqual([
+        {
+          tag: 'script',
+          attrs: { type: 'module' },
+          children: devToolsInjectionScript(
+            resolveDevToolsEntry(libraryRoot) as string,
+          ),
+          injectTo: 'body',
+        },
+      ])
+    })
   })
 })
