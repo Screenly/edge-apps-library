@@ -133,6 +133,16 @@ describe('settings-form', () => {
       expect(form.querySelector('input')!.placeholder).toBe('')
     })
 
+    it('when a number setting has a decimal value, should accept it', () => {
+      const form = render(
+        createSettingRows([field('price', { input: 'number' })], {
+          price: '13.99',
+        }),
+      )
+
+      expect(form.checkValidity()).toBe(true)
+    })
+
     it('when a setting is global, should tag its label', () => {
       const form = render(createSettingRows([apiKeyField], { api_key: 'abc' }))
 

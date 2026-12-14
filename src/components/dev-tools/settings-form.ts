@@ -73,8 +73,13 @@ function createInput(
   }
 
   let type = 'text'
+  let step = ''
   let placeholder = field.default_value
-  if (field.input === 'number') type = 'number'
+  if (field.input === 'number') {
+    // Without step="any", a price like 13.99 fails validation and blocks Save.
+    type = 'number'
+    step = 'any'
+  }
   if (field.type === 'secret' || field.input === 'secret') {
     // A placeholder is plain text, so it would show the default secret.
     type = 'password'
@@ -85,6 +90,7 @@ function createInput(
     id,
     name: field.key,
     type,
+    step,
     value,
     autocomplete: 'off',
     spellcheck: false,
