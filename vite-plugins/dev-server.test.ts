@@ -184,6 +184,26 @@ describe('dev-server', () => {
       },
     )
 
+    it('when an HTTP/2 POST comes from the dev server origin, should accept it', async () => {
+      const { res, done } = response()
+      const req = request(
+        'POST',
+        JSON.stringify({ settings: { state: 'Ohio' } }),
+      )
+      req.headers = {
+        ...JSON_FROM_DEV_SERVER,
+        origin: 'https://localhost:5173',
+        ':authority': 'localhost:5173',
+      }
+
+      handleConfigRequest(req, res, context)
+
+      expect(await done).toEqual({
+        status: 200,
+        body: expectedConfig({ state: 'Ohio' }),
+      })
+    })
+
     it('when a POST has an unknown setting, should refuse it with a 400', async () => {
       const { res, done } = response()
 

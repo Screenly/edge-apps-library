@@ -182,9 +182,11 @@ export function isSameOriginJsonRequest(req: IncomingMessage): boolean {
   const contentType = req.headers['content-type'] ?? ''
   if (!contentType.toLowerCase().startsWith('application/json')) return false
   const origin = req.headers.origin
-  if (!origin) return false
+  // HTTP/2, which Vite uses with server.https, sends :authority, not Host.
+  const host = req.headers.host ?? req.headers[':authority']
+  if (!origin || typeof host !== 'string') return false
   try {
-    return new URL(origin).host === req.headers.host
+    return new URL(origin).host === host
   } catch {
     return false
   }
