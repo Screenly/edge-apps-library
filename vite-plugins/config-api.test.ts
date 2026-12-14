@@ -212,6 +212,21 @@ describe('config-api', () => {
       )
     })
 
+    it('when coordinates are quoted strings, should keep them quoted', () => {
+      fs.writeFileSync(
+        mockDataPath,
+        "metadata:\n  coordinates:\n    - '37.3861'\n    - '-122.0839'\n",
+      )
+
+      writeMockDataOverrides(mockDataPath, {
+        metadata: { coordinates: [40.5, -73.25] },
+      })
+
+      expect(fs.readFileSync(mockDataPath, 'utf8')).toBe(
+        "metadata:\n  coordinates:\n    - '40.5'\n    - '-73.25'\n",
+      )
+    })
+
     it('when a list grows, should add the new items', () => {
       fs.writeFileSync(mockDataPath, 'metadata:\n  tags:\n    - Lobby\n')
 

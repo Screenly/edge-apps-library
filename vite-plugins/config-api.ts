@@ -126,7 +126,11 @@ function detachAliases(doc: YAML.Document, node: YAML.Node): void {
  * or the new string would be written as that type.
  */
 function setScalar(node: YAML.Scalar, value: unknown): void {
-  node.value = value
+  // The CLI writes coordinates as quoted strings; keep them that way.
+  node.value =
+    typeof node.value === 'string' && typeof value === 'number'
+      ? String(value)
+      : value
   if (node.tag !== 'tag:yaml.org,2002:str') node.tag = undefined
   // A block scalar (| or >) can't hold a one-line value of only spaces, so
   // let yaml pick the style for any value without a line break.
