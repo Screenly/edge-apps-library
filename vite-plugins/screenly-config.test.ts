@@ -159,6 +159,19 @@ describe('screenly-config', () => {
         advanced: false,
       })
     })
+
+    it.each(['select', 'boolean', 'string'])(
+      'when a secret asks for a %s editor, should keep the secret editor',
+      (editor) => {
+        const [field] = describeManifestSettings(
+          parseManifest(
+            `settings:\n  api_key:\n    type: secret\n    help_text:\n      properties:\n        type: ${editor}\n`,
+          ),
+        )
+
+        expect(field.input).toBe('secret')
+      },
+    )
   })
 
   describe('generateMockData', () => {
