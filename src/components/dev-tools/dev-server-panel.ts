@@ -187,6 +187,11 @@ export class DevServerPanel {
     form.addEventListener('reset', (event) => {
       event.preventDefault()
       this.renderSettings()
+      // The old form, and the focused Revert button, are gone: move focus to
+      // the new button and say what happened.
+      const reverted = this.settingsHost.querySelector('form')!
+      reverted.querySelector<HTMLButtonElement>('[type="reset"]')!.focus()
+      reverted.querySelector('.status')!.textContent = 'Changes reverted.'
     })
     form.addEventListener('submit', (event) => {
       event.preventDefault()

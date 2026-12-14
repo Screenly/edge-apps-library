@@ -363,5 +363,26 @@ describe('dev-server-panel', () => {
         expect(fetchMock).toHaveBeenCalledTimes(1)
       })
     })
+
+    describe('reverting', () => {
+      it('when Revert is pressed, should restore the values, keep focus on Revert and say so', async () => {
+        const panel = await connectPanel()
+        panel.element.querySelector<HTMLSelectElement>(
+          'select[name="state"]',
+        )!.value = 'Ohio'
+        const revert =
+          panel.element.querySelector<HTMLButtonElement>('[type="reset"]')!
+        revert.focus()
+
+        revert.click()
+
+        const form = panel.element.querySelector('form')!
+        expect([
+          form.querySelector<HTMLSelectElement>('select[name="state"]')!.value,
+          document.activeElement === form.querySelector('[type="reset"]'),
+          form.querySelector('.status')!.textContent,
+        ]).toEqual(['all', true, 'Changes reverted.'])
+      })
+    })
   })
 })
