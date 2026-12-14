@@ -185,7 +185,28 @@ function setSeq(
     else if (index < node.items.length) node.items[index] = toNode(doc, value)
     else node.items.push(toNode(doc, value))
   })
+  // A removed item may carry an anchor that an alias elsewhere still needs.
+  for (const removed of node.items.slice(values.length)) {
+    if (YAML.isNode(removed)) detachAliases(doc, removed)
+  }
   node.items.splice(values.length)
+}
+
+/**
+ * The map to edit for a section. An alias (`settings: *base`) becomes a copy
+ * of what it points to, and an anchored section gives its aliases a copy, so
+ * an edit changes only this section.
+ */
+function editableSection(doc: YAML.Document, section: string): void {
+  let node = doc.get(section, true)
+  if (YAML.isAlias(node)) {
+    const source = node.resolve(doc)
+    node = YAML.isNode(source) ? (source.clone() as YAML.Node) : null
+    if (YAML.isNode(node)) node.anchor = undefined
+    doc.set(section, node)
+  }
+  if (YAML.isNode(node)) detachAliases(doc, node)
+  if (!YAML.isMap(node)) doc.set(section, doc.createNode({}))
 }
 
 export function writeMockDataOverrides(
@@ -217,7 +238,7 @@ export function writeMockDataOverrides(
 
   for (const [section, values] of Object.entries(update)) {
     if (!values) continue
-    if (!YAML.isMap(doc.get(section))) doc.set(section, doc.createNode({}))
+    editableSection(doc, section)
     for (const [key, value] of Object.entries(values)) {
       const existing = doc.getIn([section, key], true)
       if (YAML.isNode(existing)) detachAliases(doc, existing)

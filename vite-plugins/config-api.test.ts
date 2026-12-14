@@ -304,6 +304,38 @@ describe('config-api', () => {
       )
     })
 
+    it.each([
+      [
+        'a removed list item has an anchor used elsewhere',
+        'metadata:\n  tags: [a, &x b]\n  location: *x\n',
+        { metadata: { tags: ['a'] } },
+        { metadata: { tags: ['a'], location: 'b' } },
+      ],
+      [
+        'a section is an alias',
+        'base: &base\n  a: x\n  b: keep\nsettings: *base\n',
+        { settings: { a: 'y' } },
+        { base: { a: 'x', b: 'keep' }, settings: { a: 'y', b: 'keep' } },
+      ],
+      [
+        'a section has an anchor used elsewhere',
+        'metadata: &m\n  location: Here\nother: *m\n',
+        { metadata: { location: 'There' } },
+        { metadata: { location: 'There' }, other: { location: 'Here' } },
+      ],
+    ])(
+      'when %s, should change only what was edited',
+      (_case, source, update, expected) => {
+        fs.writeFileSync(mockDataPath, source)
+
+        writeMockDataOverrides(mockDataPath, update)
+
+        expect(YAML.parse(fs.readFileSync(mockDataPath, 'utf8'))).toEqual(
+          expected,
+        )
+      },
+    )
+
     it('when a value is longer than 80 characters, should not wrap it', () => {
       const description = 'A long menu description. '.repeat(5).trim()
       fs.writeFileSync(
