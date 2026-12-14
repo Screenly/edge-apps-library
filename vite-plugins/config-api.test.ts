@@ -98,6 +98,15 @@ describe('config-api', () => {
       )
     })
 
+    it.each([
+      ['empty', {}],
+      ['empty sections', { settings: {}, metadata: {} }],
+    ])('when the update is %s, should not create the file', (_case, update) => {
+      writeMockDataOverrides(mockDataPath, update)
+
+      expect(fs.existsSync(mockDataPath)).toBe(false)
+    })
+
     it('when mock-data.yml has comments and other keys, should keep them', () => {
       fs.writeFileSync(
         mockDataPath,

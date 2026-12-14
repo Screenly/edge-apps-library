@@ -107,6 +107,12 @@ export function writeMockDataOverrides(
   mockDataPath: string,
   update: DevServerConfigUpdate,
 ): void {
+  // Nothing to change: don't create the file or trigger a reload.
+  const hasChanges = Object.values(update).some(
+    (values) => values && Object.keys(values).length > 0,
+  )
+  if (!hasChanges) return
+
   const source = fs.existsSync(mockDataPath)
     ? fs.readFileSync(mockDataPath, 'utf8')
     : ''
