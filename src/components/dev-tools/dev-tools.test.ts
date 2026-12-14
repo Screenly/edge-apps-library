@@ -2,8 +2,6 @@ import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest'
 import './dev-tools'
 import type { EdgeAppDevToolsElement } from './dev-tools'
 import { mountDevServerTools } from './dev-server-entry'
-import { readFileSync } from 'fs'
-import path from 'path'
 import {
   changedFields,
   describeReadySignal,
@@ -397,23 +395,5 @@ describe('<edge-app-devtools> mounting', () => {
     expect(document.querySelectorAll('edge-app-devtools')).toHaveLength(1)
     expect(element.style.display).toBe('block')
     expect(element.shadowRoot!.querySelector('.dev-server')).not.toBeNull()
-  })
-})
-
-describe('production bundle boundary', () => {
-  test('dev-tools.ts only type-imports the dev server panel', () => {
-    const source = readFileSync(
-      path.resolve('src/components/dev-tools/dev-tools.ts'),
-      'utf8',
-    )
-    const panelImports = source
-      .split('\n')
-      .filter((line) =>
-        /dev-server-panel|settings-form|dev-server-entry/.test(line),
-      )
-    expect(panelImports.length).toBeGreaterThan(0)
-    for (const line of panelImports) {
-      expect(line).toMatch(/^(import|export) type /)
-    }
   })
 })

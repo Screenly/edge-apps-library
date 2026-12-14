@@ -42,6 +42,24 @@ export default defineConfig(
     },
   },
   {
+    // The dev server panel must stay out of production bundles: dev-tools.ts
+    // may only take types from it. The dev server loads it separately.
+    files: ['src/components/dev-tools/dev-tools.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': ['error', {
+        patterns: [{
+          group: [
+            './dev-server-panel*',
+            './settings-form*',
+            './dev-server-entry*',
+          ],
+          allowTypeImports: true,
+          message: 'Load dev server panel code through dev-server-entry.ts.',
+        }],
+      }],
+    },
+  },
+  {
     files: ['**/*.test.ts', '**/*.spec.ts'],
     rules: {
       'max-lines': 'off',
