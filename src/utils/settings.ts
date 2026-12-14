@@ -80,6 +80,7 @@ export function signalReady(): void {
  * Returns false where the player can't (before ScreenlyOS 26.9, browsers).
  */
 export function signalAbort(): boolean {
+  if (typeof screenly === 'undefined') return false
   if (typeof screenly.signalAbort !== 'function') return false
   screenly.signalAbort()
   return true
