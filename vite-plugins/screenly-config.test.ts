@@ -229,6 +229,27 @@ describe('screenly-config', () => {
       },
     )
 
+    it('when values are aliases of anchors elsewhere, should pass them exactly as typed', () => {
+      writeMockData(rootDir, [
+        'defaults:',
+        '  zip: &zip 02134',
+        '  tags: &tags [001, x]',
+        'settings:',
+        '  state: *zip',
+        'metadata:',
+        '  location: *zip',
+        '  tags: *tags',
+      ])
+
+      const { settings, metadata } = generateMockData(rootDir)
+
+      expect([settings.state, metadata.location, metadata.tags]).toEqual([
+        '02134',
+        '02134',
+        ['001', 'x'],
+      ])
+    })
+
     it('when a manifest default looks like a number, should pass it exactly as typed', () => {
       fs.writeFileSync(
         path.join(rootDir, 'screenly.yml'),

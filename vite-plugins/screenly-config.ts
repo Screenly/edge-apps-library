@@ -74,9 +74,14 @@ function keepAsWritten(node: unknown): void {
   node.value = node.source ?? String(node.value)
 }
 
-function keepMapValuesAsWritten(node: unknown): void {
+// `a: *z` points at a node that may sit outside settings; keep that one too.
+function resolved(doc: YAML.Document, node: unknown): unknown {
+  return YAML.isAlias(node) ? node.resolve(doc) : node
+}
+
+function keepMapValuesAsWritten(doc: YAML.Document, node: unknown): void {
   if (!YAML.isMap(node)) return
-  for (const item of node.items) keepAsWritten(item.value)
+  for (const item of node.items) keepAsWritten(resolved(doc, item.value))
 }
 
 function keepManifestValuesAsWritten(doc: YAML.Document): void {
@@ -84,7 +89,7 @@ function keepManifestValuesAsWritten(doc: YAML.Document): void {
   if (!YAML.isMap(settings)) return
   for (const { value: field } of settings.items) {
     if (!YAML.isMap(field)) continue
-    keepAsWritten(field.get('default_value', true))
+    keepAsWritten(resolved(doc, field.get('default_value', true)))
     const helpText = field.get('help_text', true)
     if (!YAML.isMap(helpText)) continue
     const options = helpText.getIn(['properties', 'options'], true)
@@ -98,11 +103,14 @@ function keepManifestValuesAsWritten(doc: YAML.Document): void {
 }
 
 function keepMockValuesAsWritten(doc: YAML.Document): void {
-  keepMapValuesAsWritten(doc.get('settings', true))
-  keepMapValuesAsWritten(doc.get('metadata', true))
+  keepMapValuesAsWritten(doc, resolved(doc, doc.get('settings', true)))
+  const metadata = resolved(doc, doc.get('metadata', true))
+  keepMapValuesAsWritten(doc, metadata)
   // Tags are strings on a device, so `001` stays '001'. Coordinates stay numbers.
-  const tags = doc.getIn(['metadata', 'tags'], true)
-  if (YAML.isSeq(tags)) for (const tag of tags.items) keepAsWritten(tag)
+  if (!YAML.isMap(metadata)) return
+  const tags = resolved(doc, metadata.get('tags', true))
+  if (!YAML.isSeq(tags)) return
+  for (const tag of tags.items) keepAsWritten(resolved(doc, tag))
 }
 
 function parseYaml(
