@@ -103,10 +103,14 @@ function needsQuotes(value: string): boolean {
 }
 
 function setStringStyle(node: YAML.Scalar, value: unknown): void {
-  const quoted = node.type === 'QUOTE_SINGLE' || node.type === 'QUOTE_DOUBLE'
-  if (typeof value === 'string' && !quoted && needsQuotes(value)) {
-    node.type = 'QUOTE_SINGLE'
+  if (typeof value !== 'string') return
+  // Only spaces and line breaks: a | or > block would drop the spaces.
+  if (value.includes('\n') && value.trim() === '') {
+    node.type = 'QUOTE_DOUBLE'
+    return
   }
+  const quoted = node.type === 'QUOTE_SINGLE' || node.type === 'QUOTE_DOUBLE'
+  if (!quoted && needsQuotes(value)) node.type = 'QUOTE_SINGLE'
 }
 
 /** Numbers (coordinates) are written as their digits, without quotes. */

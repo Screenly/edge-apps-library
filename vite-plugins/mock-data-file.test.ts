@@ -221,6 +221,19 @@ describe('mock-data-file', () => {
       },
     )
 
+    it.each([' \n', '\n \n', '\t\n'])(
+      'when a value is only spaces and line breaks (%j), should keep it exactly',
+      (value) => {
+        fs.writeFileSync(mockDataPath, 'settings:\n  state: |\n    a\n')
+
+        writeMockDataOverrides(mockDataPath, { settings: { state: value } })
+
+        expect(
+          YAML.parse(fs.readFileSync(mockDataPath, 'utf8')).settings.state,
+        ).toBe(value)
+      },
+    )
+
     it('when a literal block gets new lines, should stay a literal block', () => {
       fs.writeFileSync(mockDataPath, 'settings:\n  csv: |\n    a,b\n')
 
