@@ -5,16 +5,13 @@ import type {
   DevServerConfigUpdate,
   EditableMetadata,
 } from '../src/components/dev-tools/dev-server-config.ts'
+import { isCoordinates, isPlainObject } from './screenly-config.ts'
 
 // Same value as in src/; the published package doesn't ship src/.
 export const DEV_SERVER_CONFIG_PATH = '/__screenly/config'
 const MAX_BODY_BYTES = 1024 * 1024
 
 type Validated<T> = { value: T } | { error: string }
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value)
-}
 
 function validateSettings(
   settings: unknown,
@@ -32,16 +29,6 @@ function validateSettings(
     value[key] = setting
   }
   return { value }
-}
-
-function isCoordinates(value: unknown): value is [number, number] {
-  return (
-    Array.isArray(value) &&
-    value.length === 2 &&
-    value.every((n) => typeof n === 'number' && Number.isFinite(n)) &&
-    Math.abs(value[0]) <= 90 &&
-    Math.abs(value[1]) <= 180
-  )
 }
 
 function validateMetadataField(

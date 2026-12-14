@@ -1,4 +1,4 @@
-import { describe, test, expect, beforeEach, afterEach } from 'vitest'
+import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest'
 import YAML from 'yaml'
 import fs from 'fs'
 import os from 'os'
@@ -213,6 +213,29 @@ describe('generateMockData', () => {
       37.3861, -122.0839,
     ])
   })
+
+  test.each([
+    ['latitude out of range', '[91, 0]'],
+    ['longitude out of range', '[0, 181]'],
+    ['too few values', '[1]'],
+    ['text', '[north, west]'],
+  ])(
+    'when coordinates are invalid (%s), should keep the default coordinates',
+    (_case, coordinates) => {
+      fs.writeFileSync(
+        path.join(rootDir, 'mock-data.yml'),
+        `metadata:\n  coordinates: ${coordinates}\n`,
+      )
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      expect(generateMockData(rootDir).metadata.coordinates).toEqual(
+        defaultScreenlyConfig.metadata.coordinates,
+      )
+      expect(warn).toHaveBeenCalledWith(
+        'Ignoring metadata.coordinates in mock-data.yml: expected [latitude, longitude].',
+      )
+      warn.mockRestore()
+    },
+  )
 
   test('builds the dev tools config with fields, values and metadata', () => {
     fs.writeFileSync(

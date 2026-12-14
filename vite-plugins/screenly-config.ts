@@ -44,7 +44,9 @@ export const defaultScreenlyConfig: BaseScreenlyMockData = {
   cors_proxy_url: 'http://127.0.0.1:8080',
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
+export function isPlainObject(
+  value: unknown,
+): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
 }
 
@@ -187,17 +189,39 @@ function readMockData(mockDataPath: string): Record<string, unknown> | null {
   return isPlainObject(parsedMockData) ? parsedMockData : null
 }
 
+export function isCoordinates(value: unknown): value is [number, number] {
+  return (
+    Array.isArray(value) &&
+    value.length === 2 &&
+    value.every((n) => typeof n === 'number' && Number.isFinite(n)) &&
+    Math.abs(value[0]) <= 90 &&
+    Math.abs(value[1]) <= 180
+  )
+}
+
 // The CLI writes coordinates as quoted strings; a device gives numbers.
 function toCoordinates(value: unknown): [number, number] | undefined {
-  if (!Array.isArray(value) || value.length !== 2) return undefined
+  if (!Array.isArray(value)) return undefined
   const numbers = value.map((part) =>
     typeof part === 'string' && part.trim() !== '' ? Number(part) : part,
   )
-  return numbers.every(
-    (part) => typeof part === 'number' && Number.isFinite(part),
-  )
-    ? (numbers as [number, number])
-    : undefined
+  if (!isCoordinates(numbers)) return undefined
+  return numbers
+}
+
+function applyCoordinates(
+  value: unknown,
+  screenlyConfig: BaseScreenlyMockData,
+): void {
+  if (value === undefined) return
+  const coordinates = toCoordinates(value)
+  if (!coordinates) {
+    console.warn(
+      'Ignoring metadata.coordinates in mock-data.yml: expected [latitude, longitude].',
+    )
+    return
+  }
+  screenlyConfig.metadata.coordinates = coordinates
 }
 
 function applyMockDataOverrides(
@@ -210,9 +234,9 @@ function applyMockDataOverrides(
   const { metadata, settings, cors_proxy_url } = mockData
 
   if (isPlainObject(metadata)) {
-    Object.assign(screenlyConfig.metadata, metadata)
-    const coordinates = toCoordinates(metadata.coordinates)
-    if (coordinates) screenlyConfig.metadata.coordinates = coordinates
+    const { coordinates, ...rest } = metadata
+    Object.assign(screenlyConfig.metadata, rest)
+    applyCoordinates(coordinates, screenlyConfig)
   }
   if (isPlainObject(settings)) {
     for (const [key, value] of Object.entries(settings)) {
