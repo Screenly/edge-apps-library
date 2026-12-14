@@ -432,6 +432,18 @@ describe('mock-data-file', () => {
       expect(fs.readFileSync(mockDataPath, 'utf8')).toBe('- Ohio\n')
     })
 
+    it('when mock-data.yml is not valid YAML, should not quote the file in the error', () => {
+      fs.writeFileSync(mockDataPath, 'settings:\n  api_key: FAKESECRET: x\n')
+
+      expect(() =>
+        writeMockDataOverrides(mockDataPath, { settings: { state: 'Ohio' } }),
+      ).toThrow(
+        new Error(
+          'mock-data.yml is not valid YAML: Nested mappings are not allowed in compact mappings at line 2, column 12.',
+        ),
+      )
+    })
+
     it('when mock-data.yml is not valid YAML, should refuse to overwrite it', () => {
       fs.writeFileSync(mockDataPath, 'settings: [unclosed\n')
       expect(() =>

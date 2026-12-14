@@ -205,8 +205,10 @@ export function writeMockDataOverrides(
     : ''
   const parsed = YAML.parseDocument(source, { schema: 'failsafe' })
   if (parsed.errors.length > 0) {
+    // Keep the first line only: the rest quotes the file, maybe a secret.
+    const [reason] = parsed.errors[0].message.split('\n')
     throw new Error(
-      `mock-data.yml is not valid YAML: ${parsed.errors[0].message}`,
+      `mock-data.yml is not valid YAML: ${reason.replace(/:$/, '.')}`,
     )
   }
   const doc: YAML.Document = parsed
