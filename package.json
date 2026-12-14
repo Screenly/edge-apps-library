@@ -75,7 +75,7 @@
     "lint": "eslint . --fix",
     "format": "prettier --write src/ scripts/ vite-plugins/ README.md index.html",
     "format:check": "prettier --check src/ scripts/ vite-plugins/ README.md index.html",
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit && tsc -p tsconfig.vite-plugins.json"
   },
   "prettier": "./.prettierrc.json",
   "keywords": [

@@ -1,20 +1,14 @@
 import type { IncomingMessage, ServerResponse } from 'http'
 import YAML from 'yaml'
 import fs from 'fs'
-import type { BaseScreenlyMockData } from './screenly-config.ts'
+import type {
+  DevServerConfigUpdate,
+  EditableMetadata,
+} from '../src/components/dev-tools/dev-server-config.ts'
 
+// Same value as in src/; the published package doesn't ship src/.
 export const DEV_SERVER_CONFIG_PATH = '/__screenly/config'
 const MAX_BODY_BYTES = 1024 * 1024
-
-type EditableMetadata = Pick<
-  BaseScreenlyMockData['metadata'],
-  'location' | 'coordinates' | 'tags' | 'screen_name' | 'hostname'
->
-
-export type DevServerConfigUpdate = {
-  settings?: Record<string, string>
-  metadata?: Partial<EditableMetadata>
-}
 
 type Validated<T> = { value: T } | { error: string }
 

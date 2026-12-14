@@ -1,16 +1,9 @@
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest'
-import { generateScreenlyObject } from './screenly-js.ts'
+import { generateScreenlyObject, NETWORK_STORAGE_KEY } from './screenly-js.ts'
 import { defaultScreenlyConfig } from './screenly-config.ts'
+import { NETWORK_STORAGE_KEY as PANEL_NETWORK_KEY } from '../src/components/dev-tools/dev-server-config.ts'
 
-type DevState = {
-  readyAt: number | null
-  readyCalls: number
-  abortAt: number | null
-  abortCalls: number
-  network: string
-}
 type TestWindow = Window & {
-  __screenlyDevServer?: DevState
   screenly?: { signalReadyForRendering: () => void; signalAbort?: () => void }
 }
 
@@ -33,7 +26,7 @@ function useFetchSpy() {
   afterEach(() => {
     window.fetch = realFetch
     delete testWindow.__screenlyDevServer
-    delete testWindow.screenly
+    Reflect.deleteProperty(window, 'screenly')
   })
 }
 
@@ -82,7 +75,7 @@ describe('generated screenly.js network simulator', () => {
   })
 
   test('offline mode rejects cross-origin requests only', async () => {
-    sessionStorage.setItem('screenly-devtools:network', 'offline')
+    sessionStorage.setItem(NETWORK_STORAGE_KEY, 'offline')
     runScreenlyJs()
 
     await expect(window.fetch('https://api.example.com/data')).rejects.toThrow(
@@ -96,7 +89,7 @@ describe('generated screenly.js network simulator', () => {
   test.each(['offline', 'hang'])(
     '%s mode rejects an invalid URL instead of throwing',
     async (mode) => {
-      sessionStorage.setItem('screenly-devtools:network', mode)
+      sessionStorage.setItem(NETWORK_STORAGE_KEY, mode)
       runScreenlyJs()
 
       let request: Promise<Response> | undefined
@@ -109,7 +102,7 @@ describe('generated screenly.js network simulator', () => {
   )
 
   test('hang mode waits until the request is aborted', async () => {
-    sessionStorage.setItem('screenly-devtools:network', 'hang')
+    sessionStorage.setItem(NETWORK_STORAGE_KEY, 'hang')
     runScreenlyJs()
 
     const controller = new AbortController()
@@ -120,5 +113,11 @@ describe('generated screenly.js network simulator', () => {
 
     await expect(request).rejects.toMatchObject({ name: 'AbortError' })
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+})
+
+describe('NETWORK_STORAGE_KEY', () => {
+  test('should match the key the panel writes', () => {
+    expect(NETWORK_STORAGE_KEY).toBe(PANEL_NETWORK_KEY)
   })
 })

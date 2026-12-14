@@ -1,46 +1,10 @@
-export const DEV_SERVER_CONFIG_PATH = '/__screenly/config'
-
-export interface DevServerSettingField {
-  key: string
-  title: string
-  type: string
-  /** Editor type from `help_text.properties.type`: `select`, `boolean`, `string`, ... */
-  input: string
-  default_value: string
-  optional: boolean
-  is_global: boolean
-  help_text: string
-  options?: { label: string; value: string }[]
-  advanced: boolean
-  display_order?: number
-}
-
-export interface DevServerMetadata {
-  coordinates: [number, number]
-  hostname: string
-  screen_name: string
-  hardware: string
-  location: string
-  screenly_version: string
-  tags: string[]
-}
-
-export interface DevServerConfig {
-  ready_signal: boolean
-  settings: DevServerSettingField[]
-  values: Record<string, string>
-  metadata: DevServerMetadata
-}
-
-export interface DevServerConfigUpdate {
-  settings?: Record<string, string>
-  metadata?: Partial<
-    Pick<
-      DevServerMetadata,
-      'location' | 'coordinates' | 'tags' | 'screen_name' | 'hostname'
-    >
-  >
-}
+import {
+  DEV_SERVER_CONFIG_PATH,
+  type DevServerConfig,
+  type DevServerConfigUpdate,
+  type DevServerSettingField,
+} from './dev-server-config.js'
+import type { ScreenlyMetadata } from '../../types/index.js'
 
 export function groupSettingFields(fields: DevServerSettingField[]): {
   basic: DevServerSettingField[]
@@ -174,7 +138,7 @@ export function readSettingValues(root: ParentNode): Record<string, string> {
 }
 
 export function createMetadataRows(
-  metadata: DevServerMetadata,
+  metadata: ScreenlyMetadata,
 ): HTMLDivElement[] {
   const row = (
     name: string,

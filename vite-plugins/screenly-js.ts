@@ -1,5 +1,8 @@
 import type { BaseScreenlyMockData } from './screenly-config.ts'
 
+// Same value as in src/; the published package doesn't ship src/.
+export const NETWORK_STORAGE_KEY = 'screenly-devtools:network'
+
 const DEV_SERVER_STATE = `
     window.__screenlyDevServer = (function () {
       var read = function (key) {
@@ -9,7 +12,7 @@ const DEV_SERVER_STATE = `
           return null
         }
       }
-      var mode = read('screenly-devtools:network')
+      var mode = read(${JSON.stringify(NETWORK_STORAGE_KEY)})
       var state = {
         readyAt: null,
         readyCalls: 0,

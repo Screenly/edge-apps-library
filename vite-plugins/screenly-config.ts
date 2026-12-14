@@ -1,6 +1,12 @@
 import YAML from 'yaml'
 import fs from 'fs'
 import path from 'path'
+import type { ScreenlyMetadata } from '../src/types/index.ts'
+import type {
+  DevServerConfig,
+  DevServerSettingField,
+  DevServerSettingOption,
+} from '../src/components/dev-tools/dev-server-config.ts'
 
 type ScreenlyManifestField = {
   type: string
@@ -12,40 +18,9 @@ type ScreenlyManifestField = {
 }
 
 export type BaseScreenlyMockData = {
-  metadata: {
-    coordinates: [number, number]
-    hostname: string
-    screen_name: string
-    hardware: string
-    location: string
-    screenly_version: string
-    tags: string[]
-  }
+  metadata: ScreenlyMetadata
   settings: Record<string, string>
   cors_proxy_url: string
-}
-
-export type DevServerSettingOption = { label: string; value: string }
-
-export type DevServerSettingField = {
-  key: string
-  title: string
-  type: string
-  input: string
-  default_value: string
-  optional: boolean
-  is_global: boolean
-  help_text: string
-  options?: DevServerSettingOption[]
-  advanced: boolean
-  display_order?: number
-}
-
-export type DevServerConfig = {
-  ready_signal: boolean
-  settings: DevServerSettingField[]
-  values: Record<string, string>
-  metadata: BaseScreenlyMockData['metadata']
 }
 
 export const defaultScreenlyConfig: BaseScreenlyMockData = {

@@ -1,7 +1,10 @@
 import { devToolsStyles } from './dev-tools.styles.js'
 import { readSession, writeSession } from './session.js'
 
-export type { NetworkMode, ScreenlyDevServerState } from './dev-server-panel.js'
+export type {
+  NetworkMode,
+  ScreenlyDevServerState,
+} from './dev-server-config.js'
 
 /**
  * A section the dev server adds below the viewport info. The dev server

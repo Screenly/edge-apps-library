@@ -2,7 +2,12 @@ import { describe, test, expect, beforeEach, afterEach } from 'vitest'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { validateConfigUpdate, writeMockDataOverrides } from './config-api.ts'
+import {
+  DEV_SERVER_CONFIG_PATH,
+  validateConfigUpdate,
+  writeMockDataOverrides,
+} from './config-api.ts'
+import { DEV_SERVER_CONFIG_PATH as PANEL_CONFIG_PATH } from '../src/components/dev-tools/dev-server-config.ts'
 
 describe('validateConfigUpdate', () => {
   const allowed = ['state', 'county']
@@ -103,5 +108,11 @@ describe('writeMockDataOverrides', () => {
       writeMockDataOverrides(mockDataPath, { settings: { state: 'Ohio' } }),
     ).toThrow('mock-data.yml is not valid YAML')
     expect(fs.readFileSync(mockDataPath, 'utf8')).toBe('settings: [unclosed\n')
+  })
+})
+
+describe('DEV_SERVER_CONFIG_PATH', () => {
+  test('should match the path the panel requests', () => {
+    expect(DEV_SERVER_CONFIG_PATH).toBe(PANEL_CONFIG_PATH)
   })
 })

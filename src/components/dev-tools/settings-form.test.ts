@@ -5,8 +5,8 @@ import {
   groupSettingFields,
   readMetadataValues,
   readSettingValues,
-  type DevServerSettingField,
 } from './settings-form'
+import type { DevServerSettingField } from './dev-server-config'
 
 function field(
   key: string,

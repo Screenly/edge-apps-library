@@ -6,31 +6,17 @@ import {
   readMetadataValues,
   readSettingValues,
   saveDevServerConfig,
+} from './settings-form.js'
+import {
+  NETWORK_STORAGE_KEY,
   type DevServerConfig,
   type DevServerConfigUpdate,
-} from './settings-form.js'
+  type NetworkMode,
+  type ScreenlyDevServerState,
+} from './dev-server-config.js'
 import { readSession, writeSession } from './session.js'
 import { devServerPanelStyles } from './dev-server-panel.styles.js'
 
-export type NetworkMode = 'online' | 'offline' | 'hang'
-
-export interface ScreenlyDevServerState {
-  /** ms after navigation start of the first `signalReadyForRendering()` call */
-  readyAt: number | null
-  readyCalls: number
-  /** ms after navigation start of the first `signalAbort()` call */
-  abortAt: number | null
-  abortCalls: number
-  network: NetworkMode
-}
-
-declare global {
-  interface Window {
-    __screenlyDevServer?: ScreenlyDevServerState
-  }
-}
-
-export const NETWORK_STORAGE_KEY = 'screenly-devtools:network'
 const RELOAD_FALLBACK_MS = 2000
 
 export type SignalTone = 'success' | 'warning' | 'neutral'

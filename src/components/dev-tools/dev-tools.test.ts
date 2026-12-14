@@ -7,10 +7,12 @@ import {
   describeReadySignal,
   describeSkipSignal,
   GROUP_STORAGE_KEY,
-  NETWORK_STORAGE_KEY,
-  type ScreenlyDevServerState,
 } from './dev-server-panel'
-import type { DevServerConfig } from './settings-form'
+import {
+  NETWORK_STORAGE_KEY,
+  type DevServerConfig,
+  type ScreenlyDevServerState,
+} from './dev-server-config'
 
 const config: DevServerConfig = {
   ready_signal: true,
