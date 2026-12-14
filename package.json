@@ -57,6 +57,7 @@
     "configs",
     "scripts",
     "vite-plugins",
+    "!vite-plugins/**/*.test.ts",
     "eslint.config.ts",
     "tsconfig.json",
     "vite.config.ts",
