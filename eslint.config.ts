@@ -45,6 +45,7 @@ export default defineConfig(
     files: ['**/*.test.ts', '**/*.spec.ts'],
     rules: {
       'max-lines': 'off',
+      'max-lines-per-function': 'off',
     },
   },
 )

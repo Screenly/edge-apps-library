@@ -1,7 +1,6 @@
 import { describe, test, expect } from 'vitest'
 import { getLocalizedDayNames } from './locale'
 
-// eslint-disable-next-line max-lines-per-function
 describe('getLocalizedDayNames', () => {
   test('should return full and short day names for en-US locale', () => {
     const result = getLocalizedDayNames('en-US')

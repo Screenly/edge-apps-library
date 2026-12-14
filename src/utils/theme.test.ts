@@ -11,7 +11,6 @@ import {
 import { setupScreenlyMock, resetScreenlyMock } from '../test/mock'
 import defaultLogoUrl from '../assets/images/screenly.svg'
 
-// eslint-disable-next-line max-lines-per-function
 describe('theme utilities', () => {
   beforeEach(() => {
     setupScreenlyMock()
