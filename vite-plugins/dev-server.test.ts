@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import type { IncomingMessage, ServerResponse } from 'http'
 import { Readable } from 'stream'
 import fs from 'fs'
@@ -287,25 +287,34 @@ mountDevServerTools()
   })
 
   describe('screenlyDevServer', () => {
-    it('should only run in the dev server', () => {
-      expect(screenlyDevServer().apply).toBe('serve')
-    })
+    const libraryRoot = path.resolve(__dirname, '..')
 
-    it('when a page is served, should inject the dev tools script', () => {
-      const libraryRoot = path.resolve(__dirname, '..')
+    function startPlugin(root: string): () => unknown[] {
       const plugin = screenlyDevServer()
       const configureServer = plugin.configureServer as (
         server: unknown,
       ) => void
       configureServer({
-        config: { root: libraryRoot },
+        config: { root },
         watcher: { add: () => {}, on: () => {} },
         middlewares: { use: () => {} },
         ws: { send: () => {} },
       })
-      const hook = plugin.transformIndexHtml as () => unknown[]
+      return plugin.transformIndexHtml as () => unknown[]
+    }
 
-      expect(hook()).toEqual([
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    it('should only run in the dev server', () => {
+      expect(screenlyDevServer().apply).toBe('serve')
+    })
+
+    it('when a page is served, should inject the dev tools script', () => {
+      const transformIndexHtml = startPlugin(libraryRoot)
+
+      expect(transformIndexHtml()).toEqual([
         {
           tag: 'script',
           attrs: { type: 'module' },
@@ -314,6 +323,21 @@ mountDevServerTools()
           ),
           injectTo: 'body',
         },
+      ])
+    })
+
+    it('when the dev tools build is missing, should skip the panel and warn only once', () => {
+      const transformIndexHtml = startPlugin(libraryRoot)
+      const entry = resolveDevToolsEntry(libraryRoot)
+      const existsSync = fs.existsSync
+      vi.spyOn(fs, 'existsSync').mockImplementation((file) =>
+        file === entry ? false : existsSync(file),
+      )
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+      expect([transformIndexHtml(), transformIndexHtml()]).toEqual([[], []])
+      expect(warn.mock.calls).toEqual([
+        ['Edge App dev tools not found; skipping the panel.'],
       ])
     })
   })
