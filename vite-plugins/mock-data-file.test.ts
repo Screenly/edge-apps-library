@@ -263,6 +263,48 @@ describe('mock-data-file', () => {
       },
     )
 
+    it.each([
+      [
+        'a block value holds list-like text',
+        'settings:\n  b: |\n    Items:\n    - one\n  state: Ohio\nmetadata:\n  tags:\n    - lobby\n',
+      ],
+      [
+        'it uses 4-space indentation',
+        'settings:\n    state: Ohio\nmetadata:\n    tags:\n        - lobby\n',
+      ],
+      [
+        'it has padded flow lists',
+        'settings:\n  state: Ohio\n  list: [ a, b ]\n',
+      ],
+      [
+        'it uses CRLF line endings',
+        'settings:\r\n  state: Ohio\r\n  other: x\r\n',
+      ],
+      ['it ends with blank lines', 'settings:\n  state: Ohio\n\n\n'],
+      ['it has no final newline', 'settings:\n  state: Ohio'],
+    ])(
+      'when %s, should keep the rest of the file as it was',
+      (_case, source) => {
+        fs.writeFileSync(mockDataPath, source)
+
+        writeMockDataOverrides(mockDataPath, { settings: { state: 'Texas' } })
+
+        expect(fs.readFileSync(mockDataPath, 'utf8')).toBe(
+          source.replace('state: Ohio', 'state: Texas'),
+        )
+      },
+    )
+
+    it('when the last value ends with blank lines, should keep them', () => {
+      fs.writeFileSync(mockDataPath, 'settings:\n  state: Ohio\n')
+
+      writeMockDataOverrides(mockDataPath, { settings: { state: 'a\n\n' } })
+
+      expect(
+        YAML.parse(fs.readFileSync(mockDataPath, 'utf8')).settings.state,
+      ).toBe('a\n\n')
+    })
+
     it('when a value is longer than 80 characters, should not wrap it', () => {
       const description = 'A long menu description. '.repeat(5).trim()
       fs.writeFileSync(

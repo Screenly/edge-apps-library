@@ -2,13 +2,71 @@ import YAML from 'yaml'
 import fs from 'fs'
 import type { DevServerConfigUpdate } from '../src/components/dev-tools/dev-server-config.ts'
 
+function columnAt(source: string, offset: number): number {
+  return offset - (source.lastIndexOf('\n', offset - 1) + 1)
+}
+
+type Layout = {
+  options: YAML.ToStringOptions
+  eol: string
+  ending: string
+}
+
 /**
- * Whether the file's lists sit deeper than their key (`tags:` then `  - x`).
- * Writing in the file's own style keeps untouched lists as they were.
+ * Read the file's layout from its nodes (indent, list indent, flow padding,
+ * line endings, how it ends), so a save rewrites only the values it changes.
  */
-function indentsSequences(source: string): boolean {
-  const match = /^( *)[^\s#-][^\n]*:[ \t]*\n\1( *)- /m.exec(source)
-  return match ? match[2].length > 0 : true
+function detectLayout(doc: YAML.Document, source: string): Layout {
+  let indent: number | undefined
+  let indentSeq: boolean | undefined
+  let flowCollectionPadding: boolean | undefined
+  YAML.visit(doc, {
+    Pair(_key, { key, value }) {
+      if (!YAML.isScalar(key) || !key.range) return
+      if (!YAML.isCollection(value) || !value.range) return
+      if (value.items.length === 0) return
+      if (value.flow) {
+        flowCollectionPadding ??= source[value.range[0] + 1] === ' '
+        return
+      }
+      const depth =
+        columnAt(source, value.range[0]) - columnAt(source, key.range[0])
+      if (YAML.isMap(value) && depth > 0) indent ??= depth
+      if (YAML.isSeq(value)) indentSeq ??= depth > 0
+    },
+  })
+  return {
+    options: {
+      indent: indent ?? 2,
+      indentSeq: indentSeq ?? true,
+      flowCollectionPadding: flowCollectionPadding ?? false,
+      lineWidth: 0,
+    },
+    eol: source.includes('\r\n') ? '\r\n' : '\n',
+    ending: source === '' ? '\n' : /(?:\r?\n)*$/.exec(source)![0],
+  }
+}
+
+/** Whether the file ends with a block value whose trailing lines it keeps. */
+function endsWithBlockValue(doc: YAML.Document): boolean {
+  let last: YAML.Scalar | undefined
+  YAML.visit(doc, {
+    Scalar(_key, node) {
+      last = node
+    },
+  })
+  // yaml writes a value ending in a line break as a | or > block.
+  const value: unknown = last?.value
+  return typeof value === 'string' && value.endsWith('\n')
+}
+
+function formatDocument(doc: YAML.Document, layout: Layout): string {
+  let text = doc.toString(layout.options)
+  // Trailing lines of a final | or > value belong to it; leave them to yaml.
+  if (!endsWithBlockValue(doc)) {
+    text = text.replace(/\n+$/, '') + layout.ending.replace(/\r/g, '')
+  }
+  return text.split('\n').join(layout.eol)
 }
 
 /**
@@ -137,6 +195,7 @@ export function writeMockDataOverrides(
     )
   }
   const doc: YAML.Document = parsed
+  const layout = detectLayout(doc, source)
   if (doc.contents === null) {
     // Empty or comments only: add a map and keep the comments.
     doc.contents = doc.createNode({})
@@ -160,12 +219,5 @@ export function writeMockDataOverrides(
     }
   }
 
-  fs.writeFileSync(
-    mockDataPath,
-    doc.toString({
-      indentSeq: indentsSequences(source),
-      lineWidth: 0,
-      flowCollectionPadding: false,
-    }),
-  )
+  fs.writeFileSync(mockDataPath, formatDocument(doc, layout))
 }
