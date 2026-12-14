@@ -129,7 +129,8 @@ function detachAliases(doc: YAML.Document, node: YAML.Node): void {
 function needsQuotes(value: string): boolean {
   if (value.includes('\n')) return false
   try {
-    return typeof YAML.parse(value) !== 'string'
+    // Silent: yaml's warnings quote the value, which can be a secret.
+    return typeof YAML.parse(value, { logLevel: 'silent' }) !== 'string'
   } catch {
     return true
   }

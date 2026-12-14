@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import YAML from 'yaml'
 import fs from 'fs'
 import os from 'os'
@@ -357,6 +357,24 @@ describe('config-api', () => {
         expect(
           YAML.parse(fs.readFileSync(mockDataPath, 'utf8')).settings,
         ).toEqual({ state: value, county: value })
+      },
+    )
+
+    it.each(['%FAKEpass1', '!FAKEpass2'])(
+      'when a value starts like a YAML directive or tag (%s), should save it without logging it',
+      (value) => {
+        const warn = vi
+          .spyOn(process, 'emitWarning')
+          .mockImplementation(() => {})
+        fs.writeFileSync(mockDataPath, 'settings:\n  state: Ohio\n')
+
+        writeMockDataOverrides(mockDataPath, { settings: { state: value } })
+
+        expect(warn).not.toHaveBeenCalled()
+        expect(
+          YAML.parse(fs.readFileSync(mockDataPath, 'utf8')).settings.state,
+        ).toBe(value)
+        warn.mockRestore()
       },
     )
 
