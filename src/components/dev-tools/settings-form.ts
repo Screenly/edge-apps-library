@@ -71,15 +71,14 @@ function createInput(
     return input
   }
 
+  let type = 'text'
+  if (field.input === 'number') type = 'number'
+  if (field.type === 'secret' || field.input === 'secret') type = 'password'
+
   return el('input', {
     id,
     name: field.key,
-    type:
-      field.type === 'secret' || field.input === 'secret'
-        ? 'password'
-        : field.input === 'number'
-          ? 'number'
-          : 'text',
+    type,
     value,
     autocomplete: 'off',
     spellcheck: false,
@@ -128,11 +127,11 @@ export function readSettingValues(root: ParentNode): Record<string, string> {
       '[data-setting-key]',
     )
     .forEach((input) => {
-      const key = input.dataset.settingKey!
-      values[key] =
-        input instanceof HTMLInputElement && input.type === 'checkbox'
-          ? String(input.checked)
-          : input.value
+      let value = input.value
+      if (input instanceof HTMLInputElement && input.type === 'checkbox') {
+        value = String(input.checked)
+      }
+      values[input.dataset.settingKey!] = value
     })
   return values
 }

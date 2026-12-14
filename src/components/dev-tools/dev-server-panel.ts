@@ -121,10 +121,9 @@ export class DevServerPanel {
     this.element.addEventListener('change', (event) => {
       const input = event.target as HTMLInputElement
       if (input.type !== 'radio' || input.name !== 'network') return
-      writeSession(
-        NETWORK_STORAGE_KEY,
-        input.value === 'online' ? null : input.value,
-      )
+      let stored: string | null = input.value
+      if (stored === 'online') stored = null
+      writeSession(NETWORK_STORAGE_KEY, stored)
       window.location.reload()
     })
   }

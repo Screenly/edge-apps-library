@@ -263,20 +263,21 @@ function describeField(
   field: ScreenlyManifestField,
 ): DevServerSettingField {
   const helpText = field.help_text
-  const properties =
-    isPlainObject(helpText) && isPlainObject(helpText.properties)
-      ? helpText.properties
-      : {}
-  const description =
-    typeof helpText === 'string' ? helpText : properties.help_text
-  const fallbackInput = field.type === 'secret' ? 'secret' : 'string'
+  let properties: Record<string, unknown> = {}
+  if (isPlainObject(helpText) && isPlainObject(helpText.properties)) {
+    properties = helpText.properties
+  }
+  let description = properties.help_text
+  if (typeof helpText === 'string') description = helpText
+  let input = 'string'
+  if (field.type === 'secret') input = 'secret'
+  if (typeof properties.type === 'string') input = properties.type
 
   const described: DevServerSettingField = {
     key,
     title: typeof field.title === 'string' ? field.title : key,
     type: field.type,
-    input:
-      typeof properties.type === 'string' ? properties.type : fallbackInput,
+    input,
     default_value: toSettingString(field.default_value),
     optional: field.optional === true,
     is_global: field.is_global === true,

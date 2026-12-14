@@ -232,16 +232,14 @@ export class EdgeAppDevToolsElement extends HTMLElement {
 
   /** Shows a badge next to the title, or clears it when `text` is null. */
   public setBadge(text: string | null) {
-    this.badges.replaceChildren(
-      ...(text === null
-        ? []
-        : [
-            Object.assign(document.createElement('span'), {
-              className: 'badge',
-              textContent: text,
-            }),
-          ]),
-    )
+    if (text === null) {
+      this.badges.replaceChildren()
+      return
+    }
+    const badge = document.createElement('span')
+    badge.className = 'badge'
+    badge.textContent = text
+    this.badges.replaceChildren(badge)
   }
 
   private updateInfo() {
