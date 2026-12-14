@@ -17,8 +17,8 @@ import {
   readBody,
   sendJson,
   validateConfigUpdate,
-  writeMockDataOverrides,
 } from './config-api.ts'
+import { writeMockDataOverrides } from './mock-data-file.ts'
 import { generateScreenlyObject } from './screenly-js.ts'
 
 type ConfigRequestContext = {
