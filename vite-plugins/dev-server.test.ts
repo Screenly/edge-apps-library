@@ -4,6 +4,7 @@ import { Readable } from 'stream'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
+import { fileURLToPath } from 'url'
 import {
   devToolsInjectionScript,
   handleConfigRequest,
@@ -307,7 +308,10 @@ mountDevServerTools()
   })
 
   describe('screenlyDevServer', () => {
-    const libraryRoot = path.resolve(__dirname, '..')
+    const libraryRoot = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      '..',
+    )
 
     function startPlugin(root: string): () => unknown[] {
       const plugin = screenlyDevServer()
