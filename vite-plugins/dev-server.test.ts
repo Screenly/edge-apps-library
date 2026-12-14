@@ -7,6 +7,7 @@ import path from 'path'
 import {
   devToolsInjectionScript,
   handleConfigRequest,
+  resolveDevToolsEntry,
   screenlyDevServer,
 } from './dev-server.ts'
 import { generateMockData } from './screenly-config.ts'
@@ -154,20 +155,64 @@ describe('handleConfigRequest refusals', () => {
   })
 })
 
+describe('resolveDevToolsEntry', () => {
+  let libraryRoot: string
+  const srcEntry = () =>
+    path.join(libraryRoot, 'src/components/dev-tools/dev-server-entry.ts')
+  const distEntry = () =>
+    path.join(libraryRoot, 'dist/components/dev-tools/dev-server-entry.js')
+
+  beforeEach(() => {
+    libraryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'edge-apps-lib-'))
+    for (const entry of [srcEntry(), distEntry()]) {
+      fs.mkdirSync(path.dirname(entry), { recursive: true })
+      fs.writeFileSync(entry, '')
+    }
+  })
+
+  afterEach(() => {
+    fs.rmSync(libraryRoot, { recursive: true, force: true })
+  })
+
+  test('when an app is served, should load the entry from dist', () => {
+    expect(resolveDevToolsEntry('/apps/clock', libraryRoot)).toBe(distEntry())
+  })
+
+  test('when the library itself is served, should load the entry from src', () => {
+    expect(resolveDevToolsEntry(libraryRoot, libraryRoot)).toBe(srcEntry())
+  })
+
+  test('when dist has not been built, should return null', () => {
+    fs.rmSync(path.join(libraryRoot, 'dist'), { recursive: true })
+    expect(resolveDevToolsEntry('/apps/clock', libraryRoot)).toBeNull()
+  })
+})
+
 describe('screenlyDevServer', () => {
   test('only runs in the dev server', () => {
     expect(screenlyDevServer().apply).toBe('serve')
   })
 
   test('injects the dev tools into the page', () => {
+    const libraryRoot = path.resolve(__dirname, '..')
     const plugin = screenlyDevServer()
+    const configureServer = plugin.configureServer as (server: unknown) => void
+    configureServer({
+      config: { root: libraryRoot },
+      watcher: { add: () => {}, on: () => {} },
+      middlewares: { use: () => {} },
+      ws: { send: () => {} },
+    })
     const hook = plugin.transformIndexHtml as () => unknown[]
     expect(hook()).toEqual([
-      expect.objectContaining({
+      {
         tag: 'script',
         attrs: { type: 'module' },
+        children: devToolsInjectionScript(
+          resolveDevToolsEntry(libraryRoot) as string,
+        ),
         injectTo: 'body',
-      }),
+      },
     ])
   })
 

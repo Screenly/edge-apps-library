@@ -86,14 +86,31 @@ export function handleConfigRequest(
   })
 }
 
-// The published package ships dist/ but not src/
-function resolveDevToolsEntry(): string | null {
-  const pluginDir = path.dirname(fileURLToPath(import.meta.url))
-  const candidates = [
-    path.resolve(pluginDir, '../src/components/dev-tools/dev-server-entry.ts'),
-    path.resolve(pluginDir, '../dist/components/dev-tools/dev-server-entry.js'),
-  ]
-  return candidates.find((candidate) => fs.existsSync(candidate)) ?? null
+const LIBRARY_ROOT = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+)
+
+/**
+ * An app imports the library from dist/, which registers <edge-app-devtools>,
+ * so the panel must come from the same build. Only the library's own dev
+ * server, which imports from src/, loads it from src/.
+ */
+export function resolveDevToolsEntry(
+  rootDir: string,
+  libraryRoot: string = LIBRARY_ROOT,
+): string | null {
+  let entry = path.resolve(
+    libraryRoot,
+    'dist/components/dev-tools/dev-server-entry.js',
+  )
+  if (path.resolve(rootDir) === path.resolve(libraryRoot)) {
+    entry = path.resolve(
+      libraryRoot,
+      'src/components/dev-tools/dev-server-entry.ts',
+    )
+  }
+  return fs.existsSync(entry) ? entry : null
 }
 
 export function devToolsInjectionScript(entry: string): string {
@@ -158,7 +175,7 @@ export function screenlyDevServer(): Plugin {
       })
     },
     transformIndexHtml() {
-      const entry = resolveDevToolsEntry()
+      const entry = resolveDevToolsEntry(rootDir)
       if (!entry) {
         console.warn('Edge App dev tools not found; skipping the panel.')
         return []
