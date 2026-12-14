@@ -73,8 +73,13 @@ function createInput(
   }
 
   let type = 'text'
+  let placeholder = field.default_value
   if (field.input === 'number') type = 'number'
-  if (field.type === 'secret' || field.input === 'secret') type = 'password'
+  if (field.type === 'secret' || field.input === 'secret') {
+    // A placeholder is plain text, so it would show the default secret.
+    type = 'password'
+    placeholder = ''
+  }
 
   return createElement('input', {
     id,
@@ -83,7 +88,7 @@ function createInput(
     value,
     autocomplete: 'off',
     spellcheck: false,
-    placeholder: field.default_value,
+    placeholder,
   })
 }
 

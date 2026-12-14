@@ -122,6 +122,17 @@ describe('settings-form', () => {
       expect(form.querySelector('input')!.type).toBe('password')
     })
 
+    it('when a secret is blank, should not show its default as a placeholder', () => {
+      const form = render(
+        createSettingRows(
+          [field('api_key', { type: 'secret', default_value: 'sk-default' })],
+          { api_key: '' },
+        ),
+      )
+
+      expect(form.querySelector('input')!.placeholder).toBe('')
+    })
+
     it('when a setting is global, should tag its label', () => {
       const form = render(createSettingRows([apiKeyField], { api_key: 'abc' }))
 
