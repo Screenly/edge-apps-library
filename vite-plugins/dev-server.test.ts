@@ -242,6 +242,17 @@ describe('dev-server', () => {
       expect(resolveDevToolsEntry(libraryRoot, libraryRoot)).toBe(srcEntry())
     })
 
+    it('when the library is served through a symlink, should still load the entry from src', () => {
+      const link = `${libraryRoot}-link`
+      fs.symlinkSync(libraryRoot, link)
+
+      try {
+        expect(resolveDevToolsEntry(link, libraryRoot)).toBe(srcEntry())
+      } finally {
+        fs.rmSync(link)
+      }
+    })
+
     it('when dist has not been built, should return null', () => {
       fs.rmSync(path.join(libraryRoot, 'dist'), { recursive: true })
 

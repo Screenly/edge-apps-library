@@ -91,6 +91,14 @@ const LIBRARY_ROOT = path.resolve(
   '..',
 )
 
+function realPath(dir: string): string {
+  try {
+    return fs.realpathSync(dir)
+  } catch {
+    return path.resolve(dir)
+  }
+}
+
 /**
  * An app imports the library from dist/, which registers <edge-app-devtools>,
  * so the panel must come from the same build. Only the library's own dev
@@ -104,7 +112,7 @@ export function resolveDevToolsEntry(
     libraryRoot,
     'dist/components/dev-tools/dev-server-entry.js',
   )
-  if (path.resolve(rootDir) === path.resolve(libraryRoot)) {
+  if (realPath(rootDir) === realPath(libraryRoot)) {
     entry = path.resolve(
       libraryRoot,
       'src/components/dev-tools/dev-server-entry.ts',
