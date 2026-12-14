@@ -137,6 +137,7 @@ mountDevServerTools()
 export function screenlyDevServer(): Plugin {
   let config: BaseScreenlyMockData
   let rootDir: string
+  let warnedMissingEntry = false
 
   return {
     name: 'screenly-dev-server',
@@ -190,7 +191,10 @@ export function screenlyDevServer(): Plugin {
     transformIndexHtml() {
       const entry = resolveDevToolsEntry(rootDir)
       if (!entry) {
-        console.warn('Edge App dev tools not found; skipping the panel.')
+        if (!warnedMissingEntry) {
+          console.warn('Edge App dev tools not found; skipping the panel.')
+          warnedMissingEntry = true
+        }
         return []
       }
       return [
