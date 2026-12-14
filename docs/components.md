@@ -115,7 +115,7 @@ Attributes:
 
 #### Dev server features
 
-`npm run dev` adds `<edge-app-devtools>` to every page it serves, so apps need no markup. If the page already has one, the dev server reuses it. The element it adds starts collapsed to its title bar; the open or closed state lasts for the browser tab. The panel's code is loaded by the dev server, not by `@screenly/edge-apps/components`, so builds never include it.
+`npm run dev` adds `<edge-app-devtools>` to every page it serves, so apps need no markup. If the page already has one, the dev server reuses it. The element it adds starts collapsed to its title bar; the open or closed state lasts for the browser tab. The panel's code is loaded by the dev server, not by `@screenly/edge-apps/components`, so builds never include it. The dev server loads it from the library's `dist/`, the same build the app imports, so a linked library needs `npm run build` before the panel shows.
 
 With the dev server, the panel also shows:
 
@@ -159,7 +159,7 @@ The panel uses two endpoints that exist only while `npm run dev` runs.
 }
 ```
 
-`type` is the manifest type (`string` or `secret`) and `input` the editor type from `help_text.properties.type`. `values` holds what the app gets as `screenly.settings`: manifest defaults with `mock-data.yml` on top, always as strings. A blank value in `mock-data.yml` reaches the app as `''`, not `null`.
+`type` is the manifest type (`string` or `secret`) and `input` the editor type from `help_text.properties.type`. `values` holds what the app gets as `screenly.settings`: manifest defaults with `mock-data.yml` on top, always as strings and exactly as typed: `postal_code: 02134` reaches the app as `'02134'`, not `2134`. A blank value in `mock-data.yml` reaches the app as `''`, not `null`. Coordinates outside ±90/±180 in `mock-data.yml` are ignored with a warning.
 
 `POST /__screenly/config` takes `{ "settings": { ... }, "metadata": { ... } }`, merges it into `mock-data.yml` and returns the same shape as `GET`. Only settings declared in `screenly.yml` are accepted, as strings. Metadata accepts `screen_name`, `hostname`, `location`, `coordinates` (`[latitude, longitude]`) and `tags`. Anything else gets a 400. The request must be JSON with an `Origin` header for the dev server's own origin, otherwise it gets a 403.
 
