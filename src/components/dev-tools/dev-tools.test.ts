@@ -377,7 +377,7 @@ describe('<edge-app-devtools> mounting', () => {
     element.attachSection(section)
 
     expect(section.connect).toHaveBeenCalledTimes(1)
-    expect(element.hasSection).toBe(true)
+    expect(element.shadowRoot!.contains(section.element)).toBe(true)
   })
 
   test('mounting twice keeps one panel', () => {

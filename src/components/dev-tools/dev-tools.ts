@@ -217,11 +217,6 @@ export class EdgeAppDevToolsElement extends HTMLElement {
     this.section?.connect()
   }
 
-  /** Whether the dev server's section is attached. */
-  public get hasSection(): boolean {
-    return this.section !== null
-  }
-
   /** Adds the dev server's section. Only the first call has an effect. */
   public attachSection(section: DevToolsSection) {
     if (this.section) return

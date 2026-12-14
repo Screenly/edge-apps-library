@@ -171,7 +171,6 @@ export function generateMockData(
 function readMockData(mockDataPath: string): Record<string, unknown> | null {
   if (!fs.existsSync(mockDataPath)) return null
 
-  // Typed as unknown since YAML.parse() can return any value (string, array, null, etc.)
   let parsedMockData: unknown
   try {
     parsedMockData = parseYaml(

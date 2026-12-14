@@ -6,6 +6,9 @@ import {
 } from './dev-server-config.js'
 import type { ScreenlyMetadata } from '../../types/index.js'
 
+const SETTING_ID_PREFIX = 'devtools-setting-'
+const METADATA_ID_PREFIX = 'devtools-metadata-'
+
 export function groupSettingFields(fields: DevServerSettingField[]): {
   basic: DevServerSettingField[]
   advanced: DevServerSettingField[]
@@ -25,9 +28,7 @@ export function groupSettingFields(fields: DevServerSettingField[]): {
   }
 }
 
-const FIELD_ID_PREFIX = 'devtools-setting-'
-
-function el<K extends keyof HTMLElementTagNameMap>(
+function createElement<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   props: Partial<HTMLElementTagNameMap[K]> = {},
   children: (Node | string)[] = [],
@@ -43,14 +44,14 @@ function createInput(
   id: string,
 ): HTMLInputElement | HTMLSelectElement {
   if (field.input === 'select' && field.options) {
-    const select = el('select', { id, name: field.key })
+    const select = createElement('select', { id, name: field.key })
     const options = [...field.options]
     if (!options.some((option) => option.value === value)) {
       options.unshift({ label: value === '' ? '(blank)' : value, value })
     }
     for (const option of options) {
       select.append(
-        el('option', {
+        createElement('option', {
           value: option.value,
           textContent: option.label,
           selected: option.value === value,
@@ -61,7 +62,7 @@ function createInput(
   }
 
   if (field.input === 'boolean') {
-    const input = el('input', {
+    const input = createElement('input', {
       id,
       name: field.key,
       type: 'checkbox',
@@ -75,7 +76,7 @@ function createInput(
   if (field.input === 'number') type = 'number'
   if (field.type === 'secret' || field.input === 'secret') type = 'password'
 
-  return el('input', {
+  return createElement('input', {
     id,
     name: field.key,
     type,
@@ -91,24 +92,29 @@ export function createSettingRows(
   values: Record<string, string>,
 ): HTMLDivElement[] {
   return fields.map((field) => {
-    const id = `${FIELD_ID_PREFIX}${field.key}`
+    const id = `${SETTING_ID_PREFIX}${field.key}`
     const value = values[field.key] ?? field.default_value
     const input = createInput(field, value, id)
     input.dataset.settingKey = field.key
     input.dataset.input = field.input
 
-    const label = el('label', { htmlFor: id, textContent: field.title })
+    const label = createElement('label', {
+      htmlFor: id,
+      textContent: field.title,
+    })
     if (field.is_global) {
-      label.append(el('span', { className: 'tag', textContent: 'global' }))
+      label.append(
+        createElement('span', { className: 'tag', textContent: 'global' }),
+      )
     }
 
-    const row = el('div', {
+    const row = createElement('div', {
       className: `field field--${field.input === 'boolean' ? 'switch' : 'stacked'}`,
     })
     row.append(label, input)
 
     if (field.help_text) {
-      const help = el('div', {
+      const help = createElement('div', {
         className: 'field__help',
         id: `${id}-help`,
         textContent: field.help_text,
@@ -145,10 +151,10 @@ export function createMetadataRows(
     value: string,
     props: Partial<HTMLInputElement> = {},
   ) => {
-    const id = `devtools-metadata-${name}`
-    return el('div', { className: 'field field--stacked' }, [
-      el('label', { htmlFor: id, textContent: title }),
-      el('input', {
+    const id = `${METADATA_ID_PREFIX}${name}`
+    return createElement('div', { className: 'field field--stacked' }, [
+      createElement('label', { htmlFor: id, textContent: title }),
+      createElement('input', {
         id,
         name,
         type: 'text',

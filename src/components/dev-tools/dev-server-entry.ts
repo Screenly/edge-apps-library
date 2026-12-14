@@ -15,13 +15,13 @@ export function mountDevServerTools(): EdgeAppDevToolsElement {
         { collapsedByDefault: true },
       ),
     )
-  if (!devTools.hasSection) {
-    devTools.attachSection(
-      new DevServerPanel((network) =>
-        devTools.setBadge(network === 'online' ? null : network),
-      ),
-    )
-  }
+  devTools.attachSection(new DevServerPanel())
   devTools.setAttribute('dev-server', '')
+
+  // Changing the network mode reloads the page, so it's set once here.
+  const network = window.__screenlyDevServer?.network ?? 'online'
+  let badge: string | null = network
+  if (network === 'online') badge = null
+  devTools.setBadge(badge)
   return devTools
 }

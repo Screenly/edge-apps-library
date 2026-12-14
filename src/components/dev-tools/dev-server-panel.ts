@@ -11,13 +11,13 @@ import {
   NETWORK_STORAGE_KEY,
   type DevServerConfig,
   type DevServerConfigUpdate,
-  type NetworkMode,
   type ScreenlyDevServerState,
 } from './dev-server-config.js'
 import { readSession, writeSession } from './session.js'
 import { devServerPanelStyles } from './dev-server-panel.styles.js'
 
 const RELOAD_FALLBACK_MS = 2000
+export const GROUP_STORAGE_KEY = 'screenly-devtools:group:'
 
 export type SignalTone = 'success' | 'warning' | 'neutral'
 export type SignalStatus = { text: string; tone: SignalTone }
@@ -51,28 +51,6 @@ export function describeSkipSignal(
   return { text: 'Not called', tone: 'neutral' }
 }
 
-function segmented(
-  name: string,
-  legend: string,
-  options: [string, string][],
-  help: string,
-): string {
-  return `
-    <fieldset aria-describedby="devtools-${name}-help">
-      <legend>${legend}</legend>
-      <div class="segmented">
-        ${options
-          .map(
-            ([value, label]) =>
-              `<label><input type="radio" name="${name}" value="${value}"><span>${label}</span></label>`,
-          )
-          .join('')}
-      </div>
-      <p class="help" id="devtools-${name}-help">${help}</p>
-    </fieldset>
-  `
-}
-
 const SECTION_HTML = `
   <div class="signals">
     <div class="signal">
@@ -84,16 +62,15 @@ const SECTION_HTML = `
       <span class="pill skip-status"></span>
     </div>
   </div>
-  ${segmented(
-    'network',
-    'Network',
-    [
-      ['online', 'Online'],
-      ['offline', 'Offline'],
-      ['hang', 'Hang'],
-    ],
-    'Offline rejects cross-origin fetch calls. Hang keeps them pending until they are aborted. Reloads the page.',
-  )}
+  <fieldset aria-describedby="devtools-network-help">
+    <legend>Network</legend>
+    <div class="segmented">
+      <label><input type="radio" name="network" value="online"><span>Online</span></label>
+      <label><input type="radio" name="network" value="offline"><span>Offline</span></label>
+      <label><input type="radio" name="network" value="hang"><span>Hang</span></label>
+    </div>
+    <p class="help" id="devtools-network-help">Offline rejects cross-origin fetch calls. Hang keeps them pending until they are aborted. Reloads the page.</p>
+  </fieldset>
   <div class="settings" aria-live="polite"><p class="help">Loading settings…</p></div>
 `
 
@@ -107,7 +84,7 @@ export class DevServerPanel {
   private loading = false
   private onSignal = () => this.renderSignals()
 
-  constructor(private onNetworkChange: (network: NetworkMode) => void) {
+  constructor() {
     this.element = document.createElement('div')
     this.element.className = 'dev-server'
     this.element.innerHTML = SECTION_HTML
@@ -133,10 +110,11 @@ export class DevServerPanel {
       window.removeEventListener(type, this.onSignal)
       window.addEventListener(type, this.onSignal)
     }
-    const state = window.__screenlyDevServer
-    const network = state?.network ?? 'online'
-    this.check('network', network)
-    this.onNetworkChange(network)
+    const network = window.__screenlyDevServer?.network ?? 'online'
+    const input = this.element.querySelector<HTMLInputElement>(
+      `input[name="network"][value="${network}"]`,
+    )
+    if (input) input.checked = true
     this.renderSignals()
     void this.load()
   }
@@ -144,13 +122,6 @@ export class DevServerPanel {
   disconnect() {
     window.removeEventListener('screenly:ready', this.onSignal)
     window.removeEventListener('screenly:abort', this.onSignal)
-  }
-
-  private check(name: string, value: string) {
-    const input = this.element.querySelector<HTMLInputElement>(
-      `input[name="${name}"][value="${value}"]`,
-    )
-    if (input) input.checked = true
   }
 
   private async load() {
@@ -289,9 +260,6 @@ export function changedFields(
   return update
 }
 
-export const GROUP_STORAGE_KEY = 'screenly-devtools:group:'
-
-// Each group remembers whether it's open for the tab, so a save keeps it open.
 function group(title: string, rows: HTMLElement[], open = true) {
   const key = GROUP_STORAGE_KEY + title
   const stored = readSession(key)
