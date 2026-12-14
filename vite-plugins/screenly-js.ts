@@ -51,7 +51,9 @@ const DEV_SERVER_STATE = `
       if (mode === 'offline') {
         try {
           Object.defineProperty(window.navigator, 'onLine', { get: function () { return false } })
-        } catch (error) {}
+        } catch {
+          // Some browsers don't allow overriding onLine; fetch is still simulated.
+        }
       }
       return state
     })()
