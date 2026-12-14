@@ -121,7 +121,9 @@ function createInput(
     type,
     step,
     value,
-    autocomplete: 'off',
+    // Browsers ignore "off" on a password field but won't fill in a saved
+    // login for "new-password".
+    autocomplete: type === 'password' ? 'new-password' : 'off',
     spellcheck: false,
     placeholder,
   })

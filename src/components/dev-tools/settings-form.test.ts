@@ -129,13 +129,17 @@ describe('settings-form', () => {
       expect([input.type, input.className]).toEqual(['text', 'secret'])
     })
 
-    it('when CSS cannot mask text, should fall back to a password field', () => {
+    it('when CSS cannot mask text, should fall back to a password field that saved logins skip', () => {
       vi.stubGlobal('CSS', { supports: () => false })
 
       const form = render(createSettingRows([apiKeyField], { api_key: 'abc' }))
       const input = form.querySelector('input')!
 
-      expect([input.type, input.className]).toEqual(['password', 'secret'])
+      expect([input.type, input.className, input.autocomplete]).toEqual([
+        'password',
+        'secret',
+        'new-password',
+      ])
     })
 
     it('when a secret is blank, should not show its default as a placeholder', () => {
