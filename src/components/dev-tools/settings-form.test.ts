@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import {
   createMetadataRows,
   createSettingRows,
@@ -51,6 +51,7 @@ const apiKeyField = field('api_key', {
 
 describe('settings-form', () => {
   afterEach(() => {
+    vi.unstubAllGlobals()
     document.body.innerHTML = ''
   })
 
@@ -116,10 +117,25 @@ describe('settings-form', () => {
       expect(input.checked).toBe(true)
     })
 
-    it('when a setting is a secret, should mask it', () => {
-      const form = render(createSettingRows([apiKeyField], { api_key: 'abc' }))
+    it('when CSS can mask text, should mask a secret without a password field', () => {
+      vi.stubGlobal('CSS', {
+        supports: (property: string, value: string) =>
+          property === '-webkit-text-security' && value === 'disc',
+      })
 
-      expect(form.querySelector('input')!.type).toBe('password')
+      const form = render(createSettingRows([apiKeyField], { api_key: 'abc' }))
+      const input = form.querySelector('input')!
+
+      expect([input.type, input.className]).toEqual(['text', 'secret'])
+    })
+
+    it('when CSS cannot mask text, should fall back to a password field', () => {
+      vi.stubGlobal('CSS', { supports: () => false })
+
+      const form = render(createSettingRows([apiKeyField], { api_key: 'abc' }))
+      const input = form.querySelector('input')!
+
+      expect([input.type, input.className]).toEqual(['password', 'secret'])
     })
 
     it('when a secret is blank, should not show its default as a placeholder', () => {

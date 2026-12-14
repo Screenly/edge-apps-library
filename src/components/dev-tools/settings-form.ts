@@ -95,13 +95,14 @@ function createInput(
     type = 'number'
     step = 'any'
   }
-  if (field.type === 'secret' || field.input === 'secret') {
+  const isSecret = field.type === 'secret' || field.input === 'secret'
+  if (isSecret) {
     // A placeholder is plain text, so it would show the default secret.
-    type = 'password'
     placeholder = ''
+    type = masksTextWithCss() ? 'text' : 'password'
   }
 
-  return createElement('input', {
+  const input = createElement('input', {
     id,
     name: field.key,
     type,
@@ -111,6 +112,17 @@ function createInput(
     spellcheck: false,
     placeholder,
   })
+  if (isSecret) input.classList.add('secret')
+  return input
+}
+
+/**
+ * Password managers ignore autocomplete="off" on type="password" and may fill
+ * in a saved login or offer to save the secret. Where CSS can mask a text
+ * field, use that instead; elsewhere fall back to type="password".
+ */
+function masksTextWithCss(): boolean {
+  return globalThis.CSS?.supports?.('-webkit-text-security', 'disc') === true
 }
 
 export function createSettingRows(

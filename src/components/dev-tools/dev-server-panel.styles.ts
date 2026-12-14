@@ -214,6 +214,8 @@ export const devServerPanelStyles = `
     transition: border-color 0.15s, background-color 0.15s;
   }
 
+  input.secret { -webkit-text-security: disc; }
+
   input::placeholder,
   textarea::placeholder { color: #71717a; }
 
