@@ -223,6 +223,42 @@ describe('config-api', () => {
       )
     })
 
+    it('when an anchored value is edited, should leave its aliases as they were', () => {
+      fs.writeFileSync(
+        mockDataPath,
+        [
+          'settings:',
+          '  state: &home Ohio',
+          '  backup_state: *home',
+          'metadata:',
+          '  tags: &tags [Lobby]',
+          '',
+          'defaults:',
+          '  tags: *tags',
+          '',
+        ].join('\n'),
+      )
+
+      writeMockDataOverrides(mockDataPath, {
+        settings: { state: 'Texas' },
+        metadata: { tags: ['Annex'] },
+      })
+
+      expect(fs.readFileSync(mockDataPath, 'utf8')).toBe(
+        [
+          'settings:',
+          '  state: Texas',
+          '  backup_state: Ohio',
+          'metadata:',
+          '  tags: [Annex]',
+          '',
+          'defaults:',
+          '  tags: [Lobby]',
+          '',
+        ].join('\n'),
+      )
+    })
+
     it('when a value is longer than 80 characters, should not wrap it', () => {
       const description = 'A long menu description. '.repeat(5).trim()
       fs.writeFileSync(

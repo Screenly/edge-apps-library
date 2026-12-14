@@ -104,6 +104,24 @@ function indentsSequences(source: string): boolean {
 }
 
 /**
+ * Before editing an anchored node, give each alias of it a copy of the old
+ * value, so the edit changes only the key the user edited.
+ */
+function detachAliases(doc: YAML.Document, node: YAML.Node): void {
+  const anchor = node.anchor
+  if (!anchor) return
+  YAML.visit(doc, {
+    Alias(_key, alias) {
+      if (alias.source !== anchor) return undefined
+      const copy = node.clone() as YAML.Node
+      copy.anchor = undefined
+      return copy
+    },
+  })
+  node.anchor = undefined
+}
+
+/**
  * Update in place to keep the comment on that line. Drop a tag like !!int,
  * or the new string would be written as that type.
  */
@@ -120,6 +138,7 @@ function setSeq(
 ): void {
   values.forEach((value, index) => {
     const item = node.items[index]
+    if (YAML.isNode(item)) detachAliases(doc, item)
     if (YAML.isScalar(item)) setScalar(item, value)
     else if (index < node.items.length)
       node.items[index] = doc.createNode(value)
@@ -160,6 +179,7 @@ export function writeMockDataOverrides(
     if (!YAML.isMap(doc.get(section))) doc.set(section, doc.createNode({}))
     for (const [key, value] of Object.entries(values)) {
       const existing = doc.getIn([section, key], true)
+      if (YAML.isNode(existing)) detachAliases(doc, existing)
       if (YAML.isScalar(existing) && !Array.isArray(value)) {
         setScalar(existing, value)
       } else if (YAML.isSeq(existing) && Array.isArray(value)) {
