@@ -107,7 +107,13 @@ export function writeMockDataOverrides(
       `mock-data.yml is not valid YAML: ${parsed.errors[0].message}`,
     )
   }
-  const doc = YAML.isMap(parsed.contents) ? parsed : new YAML.Document({})
+  const doc: YAML.Document = parsed
+  if (doc.contents === null) {
+    // Empty or comments only: add a map and keep the comments.
+    doc.contents = doc.createNode({})
+  } else if (!YAML.isMap(doc.contents)) {
+    throw new Error('mock-data.yml must be a map with settings and metadata.')
+  }
 
   for (const [section, values] of Object.entries(update)) {
     if (!values) continue
@@ -115,8 +121,10 @@ export function writeMockDataOverrides(
     for (const [key, value] of Object.entries(values)) {
       const existing = doc.getIn([section, key], true)
       if (YAML.isScalar(existing) && !Array.isArray(value)) {
-        // Updating in place keeps the comment on that line
+        // Updating in place keeps the comment on that line. Drop a tag like
+        // !!int, or the new string would be written as that type.
         existing.value = value
+        if (existing.tag !== 'tag:yaml.org,2002:str') existing.tag = undefined
       } else {
         doc.setIn([section, key], doc.createNode(value))
       }

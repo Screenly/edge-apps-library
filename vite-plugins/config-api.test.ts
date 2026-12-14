@@ -138,6 +138,35 @@ describe('config-api', () => {
       )
     })
 
+    it('when a value has a YAML tag, should write the new value as a string', () => {
+      fs.writeFileSync(mockDataPath, 'settings:\n  state: !!int 5 # count\n')
+
+      writeMockDataOverrides(mockDataPath, { settings: { state: 'Ohio' } })
+
+      expect(fs.readFileSync(mockDataPath, 'utf8')).toBe(
+        'settings:\n  state: Ohio # count\n',
+      )
+    })
+
+    it('when mock-data.yml has only comments, should keep them', () => {
+      fs.writeFileSync(mockDataPath, '# Local overrides\n')
+
+      writeMockDataOverrides(mockDataPath, { settings: { state: 'Ohio' } })
+
+      expect(fs.readFileSync(mockDataPath, 'utf8')).toBe(
+        '# Local overrides\n\nsettings:\n  state: Ohio\n',
+      )
+    })
+
+    it('when mock-data.yml is not a map, should refuse to overwrite it', () => {
+      fs.writeFileSync(mockDataPath, '- Ohio\n')
+
+      expect(() =>
+        writeMockDataOverrides(mockDataPath, { settings: { state: 'Ohio' } }),
+      ).toThrow('mock-data.yml must be a map with settings and metadata.')
+      expect(fs.readFileSync(mockDataPath, 'utf8')).toBe('- Ohio\n')
+    })
+
     it('when mock-data.yml is not valid YAML, should refuse to overwrite it', () => {
       fs.writeFileSync(mockDataPath, 'settings: [unclosed\n')
       expect(() =>
