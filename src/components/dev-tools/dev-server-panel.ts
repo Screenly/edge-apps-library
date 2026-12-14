@@ -9,7 +9,7 @@ import {
   type DevServerConfig,
   type DevServerConfigUpdate,
 } from './settings-form.js'
-import { writeSession } from './session.js'
+import { readSession, writeSession } from './session.js'
 import { devServerPanelStyles } from './dev-server-panel.styles.js'
 
 export type NetworkMode = 'online' | 'offline' | 'hang'
@@ -304,9 +304,17 @@ export function changedFields(
   return update
 }
 
+export const GROUP_STORAGE_KEY = 'screenly-devtools:group:'
+
+// Each group remembers whether it's open for the tab, so a save keeps it open.
 function group(title: string, rows: HTMLElement[], open = true) {
+  const key = GROUP_STORAGE_KEY + title
+  const stored = readSession(key)
   const details = document.createElement('details')
-  details.open = open
+  details.open = stored === null ? open : stored === 'true'
+  details.addEventListener('toggle', () => {
+    writeSession(key, String(details.open))
+  })
   const summary = document.createElement('summary')
   summary.className = 'section-title'
   summary.textContent = title

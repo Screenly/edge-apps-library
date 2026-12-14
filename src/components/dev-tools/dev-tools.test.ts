@@ -8,6 +8,7 @@ import {
   changedFields,
   describeReadySignal,
   describeSkipSignal,
+  GROUP_STORAGE_KEY,
   NETWORK_STORAGE_KEY,
   type ScreenlyDevServerState,
 } from './dev-server-panel'
@@ -148,6 +149,24 @@ describe('<edge-app-devtools> settings form', () => {
     expect(
       root.querySelector<HTMLSelectElement>('select[name="state"]')!.value,
     ).toBe('all')
+  })
+
+  test('remembers which groups are open across reloads', async () => {
+    const first = await mountWithDevServer()
+    const advanced = [...first.shadowRoot!.querySelectorAll('details')].find(
+      (details) => details.querySelector('summary')!.textContent === 'Advanced',
+    )!
+    advanced.open = true
+    await vi.waitUntil(
+      () => sessionStorage.getItem(GROUP_STORAGE_KEY + 'Advanced') === 'true',
+    )
+
+    document.body.innerHTML = ''
+    const second = await mountWithDevServer()
+    const open = [...second.shadowRoot!.querySelectorAll('details')].map(
+      (details) => details.open,
+    )
+    expect(open).toEqual([true, true, false])
   })
 
   test('posts the form and shows server errors', async () => {
