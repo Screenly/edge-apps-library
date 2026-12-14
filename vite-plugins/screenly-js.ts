@@ -34,7 +34,8 @@ const DEV_SERVER_STATE = `
       window.fetch = function (input, init) {
         try {
           var url = input instanceof Request ? input.url : String(input)
-          var target = new URL(url, window.location.href)
+          // Resolve like fetch does, against <base href> if the page sets one.
+          var target = new URL(url, document.baseURI)
           var isNetwork = target.protocol === 'http:' || target.protocol === 'https:'
           if (!isNetwork || target.origin === window.location.origin) {
             return realFetch(input, init)

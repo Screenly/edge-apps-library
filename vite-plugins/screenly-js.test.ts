@@ -153,6 +153,23 @@ describe('screenly-js', () => {
         },
       )
 
+      it('when offline and <base href> points to another origin, should reject relative requests', async () => {
+        const base = document.createElement('base')
+        base.href = 'https://api.example.com/'
+        document.head.append(base)
+        sessionStorage.setItem(NETWORK_STORAGE_KEY, 'offline')
+        runScreenlyJs()
+
+        try {
+          await expect(window.fetch('data.json')).rejects.toThrow(
+            new TypeError('Failed to fetch (simulated offline)'),
+          )
+          expect(fetchSpy).not.toHaveBeenCalled()
+        } finally {
+          base.remove()
+        }
+      })
+
       it('when offline, should report navigator.onLine as false', () => {
         sessionStorage.setItem(NETWORK_STORAGE_KEY, 'offline')
         runScreenlyJs()
