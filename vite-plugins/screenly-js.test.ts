@@ -141,6 +141,18 @@ describe('screenly-js', () => {
         expect(fetchSpy.mock.calls).toEqual([['/__screenly/config', undefined]])
       })
 
+      it.each(['data:text/plain,hi', 'blob:https://example.com/1'])(
+        'when offline, should let %s through',
+        async (url) => {
+          sessionStorage.setItem(NETWORK_STORAGE_KEY, 'offline')
+          runScreenlyJs()
+
+          await window.fetch(url)
+
+          expect(fetchSpy.mock.calls).toEqual([[url, undefined]])
+        },
+      )
+
       it('when offline, should report navigator.onLine as false', () => {
         sessionStorage.setItem(NETWORK_STORAGE_KEY, 'offline')
         runScreenlyJs()

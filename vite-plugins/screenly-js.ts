@@ -22,7 +22,8 @@ const DEV_SERVER_STATE = `
       }
       if (state.network === 'online') return state
 
-      // Only cross-origin requests fail: on a device the app's own files are local.
+      // Only cross-origin network requests fail: on a device the app's own
+      // files are local, and data: and blob: URLs never touch the network.
       var realFetch = window.fetch.bind(window)
       var abortError = function (signal) {
         return signal.reason !== undefined
@@ -33,7 +34,9 @@ const DEV_SERVER_STATE = `
       window.fetch = function (input, init) {
         try {
           var url = input instanceof Request ? input.url : String(input)
-          if (new URL(url, window.location.href).origin === window.location.origin) {
+          var target = new URL(url, window.location.href)
+          var isNetwork = target.protocol === 'http:' || target.protocol === 'https:'
+          if (!isNetwork || target.origin === window.location.origin) {
             return realFetch(input, init)
           }
         } catch (error) {
