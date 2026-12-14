@@ -84,6 +84,62 @@ export function toSettingString(value: unknown): string {
   return String(value)
 }
 
+/**
+ * Keep a scalar as it was typed: YAML would read `02134` as 2134 and
+ * `1.10` as 1.1, but a device passes the setting through untouched.
+ */
+function keepAsWritten(node: unknown): void {
+  if (!YAML.isScalar(node) || typeof node.value === 'string') return
+  if (node.value === null) {
+    node.value = ''
+    return
+  }
+  node.value = node.source ?? String(node.value)
+}
+
+function keepMapValuesAsWritten(node: unknown): void {
+  if (!YAML.isMap(node)) return
+  for (const item of node.items) keepAsWritten(item.value)
+}
+
+function keepManifestValuesAsWritten(doc: YAML.Document): void {
+  const settings = doc.get('settings', true)
+  if (!YAML.isMap(settings)) return
+  for (const { value: field } of settings.items) {
+    if (!YAML.isMap(field)) continue
+    keepAsWritten(field.get('default_value', true))
+    const helpText = field.get('help_text', true)
+    if (!YAML.isMap(helpText)) continue
+    const options = helpText.getIn(['properties', 'options'], true)
+    if (!YAML.isSeq(options)) continue
+    for (const option of options.items) {
+      if (!YAML.isMap(option)) continue
+      keepAsWritten(option.get('label', true))
+      keepAsWritten(option.get('value', true))
+    }
+  }
+}
+
+function keepMockValuesAsWritten(doc: YAML.Document): void {
+  keepMapValuesAsWritten(doc.get('settings', true))
+  keepMapValuesAsWritten(doc.get('metadata', true))
+}
+
+function parseYaml(
+  source: string,
+  keepValuesAsWritten: (doc: YAML.Document) => void,
+): unknown {
+  const doc = YAML.parseDocument(source)
+  if (doc.errors.length > 0) throw doc.errors[0]
+  keepValuesAsWritten(doc)
+  return doc.toJS()
+}
+
+export function parseManifest(source: string): Record<string, unknown> | null {
+  const manifest = parseYaml(source, keepManifestValuesAsWritten)
+  return isPlainObject(manifest) ? manifest : null
+}
+
 export function readManifest(rootDir: string): Record<string, unknown> | null {
   const manifestPath = path.resolve(rootDir, 'screenly.yml')
   if (!fs.existsSync(manifestPath)) {
@@ -91,8 +147,7 @@ export function readManifest(rootDir: string): Record<string, unknown> | null {
     return null
   }
   try {
-    const manifest: unknown = YAML.parse(fs.readFileSync(manifestPath, 'utf8'))
-    return isPlainObject(manifest) ? manifest : null
+    return parseManifest(fs.readFileSync(manifestPath, 'utf8'))
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error'
     console.warn(`Failed to parse screenly.yml: ${message}.`)
@@ -142,7 +197,10 @@ function readMockData(mockDataPath: string): Record<string, unknown> | null {
   // Typed as unknown since YAML.parse() can return any value (string, array, null, etc.)
   let parsedMockData: unknown
   try {
-    parsedMockData = YAML.parse(fs.readFileSync(mockDataPath, 'utf8'))
+    parsedMockData = parseYaml(
+      fs.readFileSync(mockDataPath, 'utf8'),
+      keepMockValuesAsWritten,
+    )
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error'
     console.warn(

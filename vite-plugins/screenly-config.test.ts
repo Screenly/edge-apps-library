@@ -5,6 +5,7 @@ import os from 'os'
 import path from 'path'
 import {
   buildDevServerConfig,
+  defaultScreenlyConfig,
   describeManifestSettings,
   generateMockData,
   toSettingString,
@@ -154,6 +155,53 @@ describe('generateMockData', () => {
     expect(config.settings.state).toBe('Ohio')
     expect(config.settings.county).toBe('')
     expect(config.settings.display_errors).toBe('true')
+  })
+
+  test('passes setting values exactly as typed in mock-data.yml', () => {
+    fs.writeFileSync(
+      path.join(rootDir, 'mock-data.yml'),
+      [
+        'settings:',
+        '  postal_code: 02134',
+        '  version: 1.10',
+        '  id: 12345678901234567890',
+        '  color: 0x1F',
+        '  none: ~',
+        '',
+      ].join('\n'),
+    )
+    const { settings } = generateMockData(rootDir)
+    expect(settings.postal_code).toBe('02134')
+    expect(settings.version).toBe('1.10')
+    expect(settings.id).toBe('12345678901234567890')
+    expect(settings.color).toBe('0x1F')
+    expect(settings.none).toBe('')
+  })
+
+  test('passes manifest defaults and options exactly as typed', () => {
+    fs.writeFileSync(
+      path.join(rootDir, 'screenly.yml'),
+      [
+        'settings:',
+        '  postal_code:',
+        '    type: string',
+        '    default_value: 02134',
+        '    help_text:',
+        '      properties:',
+        '        type: select',
+        '        options:',
+        '          - label: 1.10',
+        '            value: 007',
+        '',
+      ].join('\n'),
+    )
+    expect(generateMockData(rootDir).settings.postal_code).toBe('02134')
+    const [field] = buildDevServerConfig(
+      rootDir,
+      defaultScreenlyConfig,
+    ).settings
+    expect(field.default_value).toBe('02134')
+    expect(field.options).toEqual([{ label: '1.10', value: '007' }])
   })
 
   test('reads quoted coordinates as numbers, like a device', () => {
