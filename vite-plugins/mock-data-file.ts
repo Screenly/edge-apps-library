@@ -218,28 +218,19 @@ function parseMockData(source: string): YAML.Document {
   return YAML.parseDocument(source, { schema: 'failsafe' })
 }
 
-function invalidYamlMessage(doc: YAML.Document): string {
-  return `mock-data.yml is not valid YAML: ${yamlErrorReason(doc.errors[0])}.`
-}
-
 export function readMockData(
   mockDataPath: string,
 ): Record<string, unknown> | null {
   if (!fs.existsSync(mockDataPath)) return null
-  const doc = parseMockData(fs.readFileSync(mockDataPath, 'utf8'))
-  if (doc.errors.length > 0) {
-    console.warn(
-      `${invalidYamlMessage(doc)} Keeping config without mock-data overrides.`,
-    )
-    return null
-  }
-  if (!YAML.isMap(doc.contents)) return null
   try {
+    const doc = parseMockData(fs.readFileSync(mockDataPath, 'utf8'))
+    if (doc.errors.length > 0) throw doc.errors[0]
+    if (!YAML.isMap(doc.contents)) return null
+    // toJS also throws, for a file whose aliases would expand without bound.
     return doc.toJS() as Record<string, unknown>
   } catch (error) {
-    // toJS refuses a file whose aliases would expand without bound.
     console.warn(
-      `mock-data.yml could not be read: ${yamlErrorReason(error)}. Keeping config without mock-data overrides.`,
+      `Failed to parse mock-data.yml: ${yamlErrorReason(error)}. Keeping config without mock-data overrides.`,
     )
     return null
   }
@@ -265,7 +256,11 @@ export function writeMockDataOverrides(
     source = source.slice(1)
   }
   const doc = parseMockData(source)
-  if (doc.errors.length > 0) throw new Error(invalidYamlMessage(doc))
+  if (doc.errors.length > 0) {
+    throw new Error(
+      `mock-data.yml is not valid YAML: ${yamlErrorReason(doc.errors[0])}.`,
+    )
+  }
   const layout = detectLayout(doc, source)
   keepBlankLinesBeforeComments(doc, source)
   if (doc.contents === null) {

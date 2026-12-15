@@ -337,7 +337,7 @@ describe('screenly-config', () => {
 
       expect(warn.mock.calls).toEqual([
         [
-          'mock-data.yml is not valid YAML: Unexpected token at line 2, column 13. Keeping config without mock-data overrides.',
+          'Failed to parse mock-data.yml: Unexpected token at line 2, column 13. Keeping config without mock-data overrides.',
         ],
       ])
     })

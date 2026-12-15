@@ -41,7 +41,7 @@ describe('mock-data-file', () => {
 
         expect(warn.mock.calls).toEqual([
           [
-            'mock-data.yml could not be read: Excessive alias count indicates a resource exhaustion attack. Keeping config without mock-data overrides.',
+            'Failed to parse mock-data.yml: Excessive alias count indicates a resource exhaustion attack. Keeping config without mock-data overrides.',
           ],
         ])
       })
