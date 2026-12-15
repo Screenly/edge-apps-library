@@ -253,6 +253,7 @@ describe('dev-server', () => {
 
   describe('resolveDevToolsEntry', () => {
     let libraryRoot: string
+    let appRoot: string
     const srcEntry = () =>
       path.join(libraryRoot, 'src/components/dev-tools/dev-server-entry.ts')
     const distEntry = () =>
@@ -260,6 +261,7 @@ describe('dev-server', () => {
 
     beforeEach(() => {
       libraryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'edge-apps-lib-'))
+      appRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'edge-app-'))
       for (const entry of [srcEntry(), distEntry()]) {
         fs.mkdirSync(path.dirname(entry), { recursive: true })
         fs.writeFileSync(entry, '')
@@ -268,10 +270,11 @@ describe('dev-server', () => {
 
     afterEach(() => {
       fs.rmSync(libraryRoot, { recursive: true, force: true })
+      fs.rmSync(appRoot, { recursive: true, force: true })
     })
 
     it('when an app is served, should load the entry from dist', () => {
-      expect(resolveDevToolsEntry('/apps/clock', libraryRoot)).toBe(distEntry())
+      expect(resolveDevToolsEntry(appRoot, libraryRoot)).toBe(distEntry())
     })
 
     it('when the library itself is served, should load the entry from src', () => {
@@ -279,20 +282,16 @@ describe('dev-server', () => {
     })
 
     it('when the library is served through a symlink, should still load the entry from src', () => {
-      const link = `${libraryRoot}-link`
+      const link = path.join(appRoot, 'library')
       fs.symlinkSync(libraryRoot, link)
 
-      try {
-        expect(resolveDevToolsEntry(link, libraryRoot)).toBe(srcEntry())
-      } finally {
-        fs.rmSync(link)
-      }
+      expect(resolveDevToolsEntry(link, libraryRoot)).toBe(srcEntry())
     })
 
     it('when dist has not been built, should return null', () => {
       fs.rmSync(path.join(libraryRoot, 'dist'), { recursive: true })
 
-      expect(resolveDevToolsEntry('/apps/clock', libraryRoot)).toBeNull()
+      expect(resolveDevToolsEntry(appRoot, libraryRoot)).toBeNull()
     })
   })
 
