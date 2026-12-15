@@ -175,15 +175,12 @@ export function isTagList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((tag) => typeof tag === 'string')
 }
 
-function toNumber(part: unknown): unknown {
-  if (typeof part !== 'string' || part.trim() === '') return part
-  return Number(part)
-}
-
-// The CLI writes coordinates as quoted strings; a device gives numbers.
 function toCoordinates(value: unknown): [number, number] | undefined {
   if (!Array.isArray(value)) return undefined
-  const numbers = value.map(toNumber)
+  const numbers = value.map((part) => {
+    if (typeof part !== 'string' || part.trim() === '') return part
+    return Number(part)
+  })
   if (!isCoordinates(numbers)) return undefined
   return numbers
 }

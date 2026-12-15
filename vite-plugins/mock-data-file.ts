@@ -141,24 +141,19 @@ function setStringStyle(node: YAML.Scalar, value: unknown): void {
   if (!quoted && needsQuotes(value)) node.type = 'QUOTE_SINGLE'
 }
 
-function asText(value: unknown): unknown {
-  if (typeof value === 'number') return String(value)
-  return value
-}
-
 function toNode(doc: YAML.Document, value: unknown): YAML.Node {
   if (Array.isArray(value)) {
     const seq = new YAML.YAMLSeq(doc.schema)
     seq.items = value.map((item) => toNode(doc, item))
     return seq
   }
-  const node = doc.createNode(asText(value)) as YAML.Scalar
+  const node = doc.createNode(String(value)) as YAML.Scalar
   setStringStyle(node, value)
   return node
 }
 
 function setScalar(node: YAML.Scalar, value: unknown): void {
-  node.value = asText(value)
+  node.value = String(value)
   // yaml would write the new string as the type of a tag like !!int.
   if (node.tag !== 'tag:yaml.org,2002:str') node.tag = undefined
   // A | or > block drops a value's spaces: a value without a line break loses
