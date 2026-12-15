@@ -2,9 +2,52 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { writeMockDataOverrides } from './mock-data-file.ts'
+import { readMockData, writeMockDataOverrides } from './mock-data-file.ts'
 
 describe('mock-data-file', () => {
+  describe('readMockData', () => {
+    let dir: string
+    let mockDataPath: string
+
+    beforeEach(() => {
+      dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mock-data-'))
+      mockDataPath = path.join(dir, 'mock-data.yml')
+    })
+
+    afterEach(() => {
+      vi.restoreAllMocks()
+      fs.rmSync(dir, { recursive: true, force: true })
+    })
+
+    describe('when aliases expand without bound', () => {
+      beforeEach(() => {
+        const ten = (alias: string) => Array(10).fill(alias).join(', ')
+        fs.writeFileSync(
+          mockDataPath,
+          `a: &a [x, y, z, w]\nb: &b [${ten('*a')}]\nc: [${ten('*b')}]\n`,
+        )
+      })
+
+      it('should return nothing', () => {
+        vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+        expect(readMockData(mockDataPath)).toBeNull()
+      })
+
+      it('should warn', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+        readMockData(mockDataPath)
+
+        expect(warn.mock.calls).toEqual([
+          [
+            'mock-data.yml could not be read: Excessive alias count indicates a resource exhaustion attack. Keeping config without mock-data overrides.',
+          ],
+        ])
+      })
+    })
+  })
+
   describe('writeMockDataOverrides', () => {
     let dir: string
     let mockDataPath: string
@@ -480,13 +523,16 @@ describe('mock-data-file', () => {
       const update = { settings: { state: 'Ohio' } }
 
       beforeEach(() => {
-        fs.writeFileSync(mockDataPath, 'settings:\n  api_key: FAKESECRET: x\n')
+        fs.writeFileSync(
+          mockDataPath,
+          'settings:\n  api_key: |FAKEsecret1\n    x\n',
+        )
       })
 
       it('should refuse to save without quoting file in error', () => {
         expect(() => writeMockDataOverrides(mockDataPath, update)).toThrow(
           new Error(
-            'mock-data.yml is not valid YAML: Nested mappings are not allowed in compact mappings at line 2, column 12.',
+            'mock-data.yml is not valid YAML: Unexpected token at line 2, column 13.',
           ),
         )
       })
@@ -495,7 +541,7 @@ describe('mock-data-file', () => {
         expect(() => writeMockDataOverrides(mockDataPath, update)).toThrow()
 
         expect(fs.readFileSync(mockDataPath, 'utf8')).toBe(
-          'settings:\n  api_key: FAKESECRET: x\n',
+          'settings:\n  api_key: |FAKEsecret1\n    x\n',
         )
       })
     })

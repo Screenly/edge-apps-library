@@ -317,18 +317,14 @@ describe('screenly-config', () => {
     })
 
     it('when mock-data.yml is not valid YAML, should warn without quoting file', () => {
-      writeMockData(rootDir, [
-        'settings:',
-        '  a: [1',
-        '  fake_token: FAKEtoken1',
-      ])
+      writeMockData(rootDir, ['settings:', '  api_key: |FAKEtoken1', '    x'])
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
       generateMockData(rootDir)
 
       expect(warn.mock.calls).toEqual([
         [
-          'mock-data.yml is not valid YAML: Flow sequence in block collection must be sufficiently indented and end with a ] at line 3, column 3. Keeping config without mock-data overrides.',
+          'mock-data.yml is not valid YAML: Unexpected token at line 2, column 13. Keeping config without mock-data overrides.',
         ],
       ])
     })
@@ -336,7 +332,7 @@ describe('screenly-config', () => {
     it('when screenly.yml is not valid YAML, should warn without quoting file', () => {
       fs.writeFileSync(
         path.join(rootDir, 'screenly.yml'),
-        'settings:\n  a: [1\n  fake_token: FAKEtoken1\n',
+        'settings:\n  api_key:\n    default_value: |FAKEtoken1\n      x\n',
       )
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
@@ -344,7 +340,7 @@ describe('screenly-config', () => {
 
       expect(warn).toHaveBeenNthCalledWith(
         1,
-        'Failed to parse screenly.yml: Flow sequence in block collection must be sufficiently indented and end with a ] at line 3, column 3.',
+        'Failed to parse screenly.yml: Unexpected token at line 3, column 21.',
       )
     })
 

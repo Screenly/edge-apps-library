@@ -199,7 +199,15 @@ export function readMockData(
     return null
   }
   if (!YAML.isMap(doc.contents)) return null
-  return doc.toJS() as Record<string, unknown>
+  try {
+    return doc.toJS() as Record<string, unknown>
+  } catch (error) {
+    // toJS refuses a file whose aliases would expand without bound.
+    console.warn(
+      `mock-data.yml could not be read: ${yamlErrorReason(error)}. Keeping config without mock-data overrides.`,
+    )
+    return null
+  }
 }
 
 export function writeMockDataOverrides(
@@ -212,8 +220,9 @@ export function writeMockDataOverrides(
   if (!hasChanges) return
 
   let source = ''
-  if (fs.existsSync(mockDataPath))
+  if (fs.existsSync(mockDataPath)) {
     source = fs.readFileSync(mockDataPath, 'utf8')
+  }
   const doc = parseMockData(source)
   if (doc.errors.length > 0) throw new Error(invalidYamlMessage(doc))
   const layout = detectLayout(doc, source)
