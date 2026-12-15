@@ -389,8 +389,8 @@ describe('http utilities', () => {
       expect(loggedError.body).toBeUndefined()
     })
 
-    test('should truncate a long body when logging a FetchJsonParseError', async () => {
-      const longBody = 'x'.repeat(500)
+    test('should omit the body when logging a FetchJsonParseError', async () => {
+      const longBody = 'password=hunter2 ' + 'x'.repeat(500)
       vi.stubGlobal(
         'fetch',
         vi.fn(async () => new Response(longBody, { status: 200 })),
@@ -402,8 +402,8 @@ describe('http utilities', () => {
       expect(warnSpy).toHaveBeenCalledTimes(1)
       const loggedError = warnSpy.mock.calls[0]?.[1] as FetchJsonParseError
       expect(loggedError).toBeInstanceOf(FetchJsonParseError)
-      expect(loggedError.body.length).toBeLessThan(longBody.length)
-      expect(loggedError.body.endsWith('...')).toBe(true)
+      expect(loggedError.body).toBe(`[${longBody.length} chars omitted]`)
+      expect(loggedError.body).not.toContain('hunter2')
     })
   })
 

@@ -57,18 +57,6 @@ export function redactUrl(url: string): string {
   return `${path}?${query}${hash}`
 }
 
-const MAX_LOGGED_BODY_LENGTH = 200
-
-/**
- * Truncate a response body for safe use in logs, to avoid dumping large or
- * sensitive payloads into log output.
- */
-export function truncateForLogging(body: string): string {
-  return body.length > MAX_LOGGED_BODY_LENGTH
-    ? `${body.slice(0, MAX_LOGGED_BODY_LENGTH)}...`
-    : body
-}
-
 /**
  * Options accepted by `fetchJson` and `fetchJsonOrDefault`.
  * Extends the standard `fetch` options with an optional request timeout.
@@ -247,9 +235,9 @@ export async function fetchJsonOrDefault<T>(
 
 /**
  * Build a safe-to-log representation of an error thrown by `fetchJson`,
- * with the URL's sensitive params redacted, the `FetchJsonError` body
- * omitted and, for `FetchJsonParseError`, the raw body truncated. Used
- * only for logging; callers still receive the original, unredacted error.
+ * with the URL's sensitive params redacted and any response body left
+ * out, since an API can echo credentials in it (even in a malformed body).
+ * Used only for logging; callers still receive the original error.
  */
 function toLoggableError(error: unknown): unknown {
   if (error instanceof FetchJsonParseError) {
@@ -257,7 +245,7 @@ function toLoggableError(error: unknown): unknown {
     return new FetchJsonParseError(
       `Response from ${redactedUrl} was not valid JSON`,
       redactedUrl,
-      truncateForLogging(error.body),
+      `[${error.body.length} chars omitted]`,
     )
   }
 
@@ -268,9 +256,6 @@ function toLoggableError(error: unknown): unknown {
       error.status,
       error.statusText,
       redactedUrl,
-      // The parsed error payload can hold credentials echoed back by the
-      // API, so it is left out of the log. Callers of `fetchJson` still
-      // get it on the original error.
     )
   }
 
