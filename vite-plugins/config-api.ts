@@ -1,0 +1,151 @@
+import type { IncomingMessage, ServerResponse } from 'http'
+import type {
+  DevServerConfigUpdate,
+  EditableMetadata,
+} from '../src/components/dev-tools/dev-server-config.ts'
+import { isCoordinates, isPlainObject, isTagList } from './screenly-config.ts'
+
+// Same value as in src/; the published package doesn't ship src/.
+export const DEV_SERVER_CONFIG_PATH = '/__screenly/config'
+const MAX_BODY_BYTES = 1024 * 1024
+
+type Validated<T> = { value: T } | { error: string }
+
+function validateSettings(
+  settings: unknown,
+  allowedSettings: string[],
+): Validated<Record<string, string>> {
+  if (!isPlainObject(settings))
+    return { error: '`settings` must be an object.' }
+  const allowed = new Set(allowedSettings)
+  const value: Record<string, string> = {}
+  for (const [key, setting] of Object.entries(settings)) {
+    if (!allowed.has(key)) return { error: `Unknown setting: ${key}.` }
+    if (typeof setting !== 'string') {
+      return { error: `Setting ${key} must be a string.` }
+    }
+    value[key] = setting
+  }
+  return { value }
+}
+
+function validateMetadataField(
+  key: string,
+  value: unknown,
+): Validated<unknown> {
+  switch (key) {
+    case 'location':
+    case 'screen_name':
+    case 'hostname':
+      if (typeof value !== 'string')
+        return { error: `${key} must be a string.` }
+      return { value }
+    case 'coordinates':
+      if (!isCoordinates(value)) {
+        return { error: 'coordinates must be [latitude, longitude].' }
+      }
+      return { value }
+    case 'tags':
+      if (!isTagList(value)) {
+        return { error: 'tags must be a list of strings.' }
+      }
+      return { value }
+    default:
+      return { error: `Unknown metadata field: ${key}.` }
+  }
+}
+
+function validateMetadata(
+  metadata: unknown,
+): Validated<Partial<EditableMetadata>> {
+  if (!isPlainObject(metadata))
+    return { error: '`metadata` must be an object.' }
+  for (const [key, value] of Object.entries(metadata)) {
+    const result = validateMetadataField(key, value)
+    if ('error' in result) return result
+  }
+  return { value: metadata as Partial<EditableMetadata> }
+}
+
+export function validateConfigUpdate(
+  body: unknown,
+  allowedSettings: string[],
+): Validated<DevServerConfigUpdate> {
+  if (!isPlainObject(body)) return { error: 'Expected a JSON object.' }
+  const { settings, metadata, ...rest } = body
+  const unknownKeys = Object.keys(rest)
+  if (unknownKeys.length > 0) {
+    return { error: `Unknown fields: ${unknownKeys.join(', ')}.` }
+  }
+
+  const update: DevServerConfigUpdate = {}
+  if (settings !== undefined) {
+    const result = validateSettings(settings, allowedSettings)
+    if ('error' in result) return result
+    update.settings = result.value
+  }
+  if (metadata !== undefined) {
+    const result = validateMetadata(metadata)
+    if ('error' in result) return result
+    update.metadata = result.value
+  }
+  return { value: update }
+}
+
+export function sendJson(
+  res: ServerResponse,
+  status: number,
+  body: unknown,
+): void {
+  res.statusCode = status
+  res.setHeader('Content-Type', 'application/json')
+  res.setHeader('Cache-Control', 'no-store')
+  res.end(JSON.stringify(body))
+}
+
+export class BodyTooLargeError extends Error {
+  constructor() {
+    super('Request body too large.')
+  }
+}
+
+export function readBody(req: IncomingMessage): Promise<string> {
+  return new Promise((resolve, reject) => {
+    let size = 0
+    const chunks: Buffer[] = []
+    const onData = (chunk: Buffer) => {
+      size += chunk.length
+      if (size > MAX_BODY_BYTES) {
+        // Drain the rest instead of destroying the socket, so the client
+        // still gets the 413.
+        req.off('data', onData)
+        req.resume()
+        reject(new BodyTooLargeError())
+        return
+      }
+      chunks.push(chunk)
+    }
+    req.on('data', onData)
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
+    req.on('error', reject)
+  })
+}
+
+/**
+ * Block cross-site writes: browsers send a preflight for JSON bodies, and a
+ * page on another origin can't make its Origin match this server's host.
+ * Browsers always send Origin on a POST, so a request without one is refused.
+ */
+export function isSameOriginJsonRequest(req: IncomingMessage): boolean {
+  const contentType = req.headers['content-type'] ?? ''
+  if (!contentType.toLowerCase().startsWith('application/json')) return false
+  const origin = req.headers.origin
+  // HTTP/2, which Vite uses with server.https, sends :authority, not Host.
+  const host = req.headers.host ?? req.headers[':authority']
+  if (!origin || typeof host !== 'string') return false
+  try {
+    return new URL(origin).host === host
+  } catch {
+    return false
+  }
+}

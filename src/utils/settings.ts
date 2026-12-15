@@ -75,6 +75,18 @@ export function signalReady(): void {
   screenly.signalReadyForRendering()
 }
 
+/**
+ * Ask the player to skip this app and show the next playlist item.
+ * Returns false where `screenly.signalAbort` isn't available: players before
+ * ScreenlyOS 26.9, or a page opened without the player or the dev server.
+ */
+export function signalAbort(): boolean {
+  if (typeof screenly === 'undefined') return false
+  if (typeof screenly.signalAbort !== 'function') return false
+  screenly.signalAbort()
+  return true
+}
+
 // Types
 export type MeasurementUnit = 'metric' | 'imperial'
 

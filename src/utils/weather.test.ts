@@ -1,4 +1,3 @@
-/* eslint-disable max-lines-per-function */
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest'
 import {
   isNightForTimestamp,
