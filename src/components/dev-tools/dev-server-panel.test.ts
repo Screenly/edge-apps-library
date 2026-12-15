@@ -89,23 +89,23 @@ function groupStates(panel: DevServerPanel): [string | null, boolean][] {
 describe('dev-server-panel', () => {
   describe('describeReadySignal', () => {
     it.each([
-      ['the state is unknown', undefined, true, 'Unknown', 'neutral'],
+      ['state is unknown', undefined, true, 'Unknown', 'neutral'],
       [
-        'the app signalled once',
+        'app signalled once',
         { readyAt: 812, readyCalls: 1 },
         true,
         '812 ms',
         'success',
       ],
       [
-        'the app signalled three times',
+        'app signalled three times',
         { readyAt: 812, readyCalls: 3 },
         true,
         '812 ms · 3 calls',
         'success',
       ],
-      ['the app has not signalled yet', {}, true, 'Waiting', 'neutral'],
-      ['the manifest has no ready_signal', {}, false, 'Not used', 'neutral'],
+      ['app has not signalled yet', {}, true, 'Waiting', 'neutral'],
+      ['manifest has no ready_signal', {}, false, 'Not used', 'neutral'],
     ] as const)(
       'when %s, should say %4$j',
       (_case, state, expected, text, tone) => {
@@ -118,10 +118,10 @@ describe('dev-server-panel', () => {
 
   describe('describeSkipSignal', () => {
     it.each([
-      ['the state is unknown', undefined, 'Unknown', 'neutral'],
-      ['the app has not asked to skip', {}, 'Not called', 'neutral'],
+      ['state is unknown', undefined, 'Unknown', 'neutral'],
+      ['app has not asked to skip', {}, 'Not called', 'neutral'],
       [
-        'the app asked to skip',
+        'app asked to skip',
         { abortAt: 1500, abortCalls: 1 },
         'Skipped · 1500 ms',
         'warning',
@@ -150,7 +150,7 @@ describe('dev-server-panel', () => {
       ).toEqual({ settings: { b: 'true' }, metadata: { coordinates: [1, 3] } })
     })
 
-    it('when nothing changed, should return an empty update', () => {
+    it('when nothing changed, should return empty update', () => {
       const same = { settings: { a: '1' }, metadata: { location: 'X' } }
 
       expect(changedFields(same, structuredClone(same))).toEqual({})
@@ -179,7 +179,7 @@ describe('dev-server-panel', () => {
     })
 
     describe('connect', () => {
-      it('when connected, should load the config from the dev server', async () => {
+      it('when connected, should load config from dev server', async () => {
         await connectPanel()
 
         expect(fetchMock).toHaveBeenCalledWith('/__screenly/config', {
@@ -187,7 +187,7 @@ describe('dev-server-panel', () => {
         })
       })
 
-      it('when the config loads, should open Settings and close the other groups', async () => {
+      it('when config loads, should open Settings and close other groups', async () => {
         const panel = await connectPanel()
 
         expect(groupStates(panel)).toEqual([
@@ -197,7 +197,7 @@ describe('dev-server-panel', () => {
         ])
       })
 
-      it('when the config loads, should fill the form with the current values', async () => {
+      it('when config loads, should fill form with current values', async () => {
         const panel = await connectPanel()
 
         expect(
@@ -207,7 +207,7 @@ describe('dev-server-panel', () => {
         ).toBe('all')
       })
 
-      it('when a group was opened before a reload, should open it again', async () => {
+      it('when group was opened before reload, should open it again', async () => {
         const first = await connectPanel()
         first.element.querySelectorAll('details')[1].open = true
         await vi.waitUntil(
@@ -225,7 +225,7 @@ describe('dev-server-panel', () => {
         ])
       })
 
-      it('when the config loads, should not announce the whole form', async () => {
+      it('when config loads, should not announce whole form', async () => {
         const panel = await connectPanel()
 
         expect(
@@ -233,7 +233,7 @@ describe('dev-server-panel', () => {
         ).toBe(false)
       })
 
-      it('when the config fails to load, should announce the error', async () => {
+      it('when config fails to load, should announce error', async () => {
         fetchMock.mockImplementation(() => jsonResponse({}, 500))
         const panel = new DevServerPanel()
         document.body.append(panel.element)
@@ -246,7 +246,7 @@ describe('dev-server-panel', () => {
         )
       })
 
-      it('when the network simulator is on, should check its mode', async () => {
+      it('when network simulator is on, should check its mode', async () => {
         window.__screenlyDevServer!.network = 'offline'
 
         const panel = await connectPanel()
@@ -339,7 +339,7 @@ describe('dev-server-panel', () => {
         expect(sessionStorage.getItem(NETWORK_STORAGE_KEY)).toBeNull()
       })
 
-      it('when the current mode is picked again, should disable Apply', async () => {
+      it('when current mode is picked again, should disable Apply', async () => {
         const panel = await connectPanel()
 
         pick(panel, 'hang')
@@ -348,7 +348,7 @@ describe('dev-server-panel', () => {
         expect(applyButton(panel).disabled).toBe(true)
       })
 
-      it('when Apply is pressed, should store the picked mode for the next page load', async () => {
+      it('when Apply is pressed, should store picked mode for next page load', async () => {
         const panel = await connectPanel()
         pick(panel, 'hang')
 

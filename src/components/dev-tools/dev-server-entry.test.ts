@@ -116,13 +116,13 @@ describe('dev-server-entry', () => {
       )
     })
 
-    it('when the network simulator is on, should show its mode as a badge', () => {
+    it('when network simulator is on, should show its mode as badge', () => {
       window.__screenlyDevServer!.network = 'offline'
 
       expect(badges(mountDevServerTools())).toEqual(['offline'])
     })
 
-    it('when the network is online, should show no badge', () => {
+    it('when network is online, should show no badge', () => {
       expect(badges(mountDevServerTools())).toEqual([])
     })
   })

@@ -48,7 +48,7 @@ describe('dev-tools', () => {
       expect(element.style.display).toBe('none')
     })
 
-    it('when it has no dev-server attribute, should ignore the D key', () => {
+    it('when it has no dev-server attribute, should ignore D key', () => {
       const element = createDevTools({ devServer: false })
 
       pressD()
@@ -56,7 +56,7 @@ describe('dev-tools', () => {
       expect(element.style.display).toBe('none')
     })
 
-    it('when the dev-server attribute is removed, should hide', () => {
+    it('when dev-server attribute is removed, should hide', () => {
       const element = createDevTools()
 
       element.removeAttribute('dev-server')
@@ -64,7 +64,7 @@ describe('dev-tools', () => {
       expect(element.style.display).toBe('none')
     })
 
-    it('when the dev-server attribute is removed, should stop handling the D key', () => {
+    it('when dev-server attribute is removed, should stop handling D key', () => {
       const element = createDevTools()
       element.removeAttribute('dev-server')
 
@@ -75,7 +75,7 @@ describe('dev-tools', () => {
   })
 
   describe('<edge-app-devtools> D key', () => {
-    it('when D is pressed, should hide the panel', () => {
+    it('when D is pressed, should hide panel', () => {
       const element = createDevTools()
 
       pressD()
@@ -83,7 +83,7 @@ describe('dev-tools', () => {
       expect(element.style.display).toBe('none')
     })
 
-    it('when D is typed into an input, should keep the panel shown', () => {
+    it('when D is typed into input, should keep panel shown', () => {
       const element = createDevTools()
       const section = createSection()
       element.attachSection(section)
@@ -142,7 +142,7 @@ describe('dev-tools', () => {
       })
     })
 
-    it('when the header is clicked, should toggle the body', () => {
+    it('when header is clicked, should toggle body', () => {
       const root = createDevTools({ collapsedByDefault: true }).shadowRoot!
       const body = root.querySelector<HTMLElement>('.info-panel__body')!
 
@@ -171,7 +171,7 @@ describe('dev-tools', () => {
       expect(element.shadowRoot!.contains(section.element)).toBe(true)
     })
 
-    it('when a section is already attached, should ignore the second one', () => {
+    it('when section is already attached, should ignore second one', () => {
       const element = createDevTools()
       element.attachSection(createSection())
 
@@ -191,7 +191,7 @@ describe('dev-tools', () => {
       expect([...badges].map((badge) => badge.textContent)).toEqual(['offline'])
     })
 
-    it('when given null, should clear the badge', () => {
+    it('when given null, should clear badge', () => {
       const element = createDevTools()
       element.setBadge('offline')
 

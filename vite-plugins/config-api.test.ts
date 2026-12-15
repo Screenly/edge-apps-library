@@ -4,7 +4,7 @@ import { DEV_SERVER_CONFIG_PATH as PANEL_CONFIG_PATH } from '../src/components/d
 
 describe('config-api', () => {
   describe('DEV_SERVER_CONFIG_PATH', () => {
-    it('should match the path the panel requests', () => {
+    it('when panel requests config, should use same path', () => {
       expect(DEV_SERVER_CONFIG_PATH).toBe(PANEL_CONFIG_PATH)
     })
   })
@@ -12,7 +12,7 @@ describe('config-api', () => {
   describe('validateConfigUpdate', () => {
     const allowed = ['state', 'county']
 
-    it('when the body has manifest settings and editable metadata, should accept it', () => {
+    it('when body has manifest settings and editable metadata, should accept it', () => {
       const body = {
         settings: { state: 'Ohio', county: '' },
         metadata: {
@@ -25,19 +25,19 @@ describe('config-api', () => {
     })
 
     it.each([
-      ['the body is not an object', null, 'Expected a JSON object.'],
+      ['body is not object', null, 'Expected a JSON object.'],
       [
-        'the body has an unknown top-level field',
+        'body has unknown top-level field',
         { cors_proxy_url: 'x' },
         'Unknown fields: cors_proxy_url.',
       ],
       [
-        'a setting is not in the manifest',
+        'setting is not in manifest',
         { settings: { theme: 'dark' } },
         'Unknown setting: theme.',
       ],
       [
-        'a setting is not a string',
+        'setting is not string',
         { settings: { state: true } },
         'Setting state must be a string.',
       ],
@@ -47,12 +47,12 @@ describe('config-api', () => {
         '`settings` must be an object.',
       ],
       [
-        'a metadata field is not editable',
+        'metadata field is not editable',
         { metadata: { hardware: 'pi' } },
         'Unknown metadata field: hardware.',
       ],
       [
-        'the latitude is out of range',
+        'latitude is out of range',
         { metadata: { coordinates: [91, 0] } },
         'coordinates must be [latitude, longitude].',
       ],

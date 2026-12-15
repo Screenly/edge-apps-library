@@ -29,7 +29,7 @@ describe('mock-data-file', () => {
     it.each([
       ['empty', {}],
       ['empty sections', { settings: {}, metadata: {} }],
-    ])('when the update is %s, should not create the file', (_case, update) => {
+    ])('when update is %s, should not create file', (_case, update) => {
       writeMockDataOverrides(mockDataPath, update)
 
       expect(fs.existsSync(mockDataPath)).toBe(false)
@@ -75,7 +75,7 @@ describe('mock-data-file', () => {
       )
     })
 
-    it('when lists sit at the same indent as their key, should keep that style', () => {
+    it('when lists sit at same indent as their key, should keep that style', () => {
       fs.writeFileSync(
         mockDataPath,
         [
@@ -107,7 +107,7 @@ describe('mock-data-file', () => {
       )
     })
 
-    it('when a list is edited, should keep its comments and style', () => {
+    it('when list is edited, should keep its comments and style', () => {
       fs.writeFileSync(
         mockDataPath,
         [
@@ -154,7 +154,7 @@ describe('mock-data-file', () => {
       )
     })
 
-    it('when a list grows, should add the new items', () => {
+    it('when list grows, should add new items', () => {
       fs.writeFileSync(mockDataPath, 'metadata:\n  tags:\n    - Lobby\n')
 
       writeMockDataOverrides(mockDataPath, {
@@ -166,7 +166,7 @@ describe('mock-data-file', () => {
       )
     })
 
-    it('when an anchored value is edited, should leave its aliases as they were', () => {
+    it('when anchored value is edited, should leave its aliases as they were', () => {
       fs.writeFileSync(
         mockDataPath,
         [
@@ -236,7 +236,7 @@ describe('mock-data-file', () => {
       },
     )
 
-    it('when a literal block gets new lines, should stay a literal block', () => {
+    it('when literal block gets new lines, should stay literal block', () => {
       fs.writeFileSync(mockDataPath, 'settings:\n  csv: |\n    a,b\n')
 
       writeMockDataOverrides(mockDataPath, { settings: { csv: 'a,b\n1,2\n' } })
@@ -248,19 +248,19 @@ describe('mock-data-file', () => {
 
     it.each([
       [
-        'a removed list item has an anchor used elsewhere',
+        'removed list item has anchor used elsewhere',
         'metadata:\n  tags: [a, &x b]\n  location: *x\n',
         { metadata: { tags: ['a'] } },
         'metadata:\n  tags: [a]\n  location: b\n',
       ],
       [
-        'a section is an alias',
+        'section is alias',
         'base: &base\n  a: x\n  b: keep\nsettings: *base\n',
         { settings: { a: 'y' } },
         'base: &base\n  a: x\n  b: keep\nsettings:\n  a: y\n  b: keep\n',
       ],
       [
-        'a section has an anchor used elsewhere',
+        'section has anchor used elsewhere',
         'metadata: &m\n  location: Here\nother: *m\n',
         { metadata: { location: 'There' } },
         'metadata:\n  location: There\nother:\n  location: Here\n',
@@ -318,7 +318,7 @@ describe('mock-data-file', () => {
       },
     )
 
-    it('when the last value ends with blank lines, should keep them', () => {
+    it('when last value ends with blank lines, should keep them', () => {
       fs.writeFileSync(mockDataPath, 'settings:\n  state: Ohio\n')
 
       writeMockDataOverrides(mockDataPath, { settings: { state: 'a\n\n' } })
@@ -330,19 +330,19 @@ describe('mock-data-file', () => {
 
     it.each([
       [
-        'an empty section',
+        'empty section',
         'settings: # all defaults for now\n',
         { settings: { state: 'Ohio' } },
         'settings:\n  # all defaults for now\n  state: Ohio\n',
       ],
       [
-        'an empty list',
+        'empty list',
         'metadata:\n  tags: # none yet\n',
         { metadata: { tags: ['Lobby'] } },
         'metadata:\n  tags:\n    # none yet\n    - Lobby\n',
       ],
     ])(
-      'when %s has a comment, should keep it',
+      'when %s has comment, should keep it',
       (_case, source, update, expected) => {
         fs.writeFileSync(mockDataPath, source)
 
@@ -352,7 +352,7 @@ describe('mock-data-file', () => {
       },
     )
 
-    it('when a value is longer than 80 characters, should not wrap it', () => {
+    it('when value is longer than 80 characters, should not wrap it', () => {
       const description = 'A long menu description. '.repeat(5).trim()
       fs.writeFileSync(
         mockDataPath,
@@ -436,7 +436,7 @@ describe('mock-data-file', () => {
       },
     )
 
-    it('when a value has a YAML tag, should write the new value as a string', () => {
+    it('when value has YAML tag, should write new value as string', () => {
       fs.writeFileSync(mockDataPath, 'settings:\n  state: !!int 5 # count\n')
 
       writeMockDataOverrides(mockDataPath, { settings: { state: 'Ohio' } })

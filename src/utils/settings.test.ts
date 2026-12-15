@@ -215,7 +215,7 @@ describe('settings utilities', () => {
       expect(signalAbort()).toBe(false)
     })
 
-    test('returns false in a browser without the screenly global', () => {
+    test('when screenly global is missing, should return false', () => {
       resetScreenlyMock()
 
       expect(signalAbort()).toBe(false)

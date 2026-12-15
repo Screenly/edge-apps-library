@@ -38,7 +38,7 @@ describe('screenly-js', () => {
     })
 
     describe('signalReadyForRendering', () => {
-      it('when called twice, should record the first call and count both', () => {
+      it('when called twice, should record first call and count both', () => {
         runScreenlyJs()
         vi.spyOn(performance, 'now')
           .mockReturnValueOnce(812.4)
@@ -70,7 +70,7 @@ describe('screenly-js', () => {
     })
 
     describe('signalAbort', () => {
-      it('when called twice, should record the first call and count both', () => {
+      it('when called twice, should record first call and count both', () => {
         runScreenlyJs()
         vi.spyOn(console, 'info').mockImplementation(() => {})
         vi.spyOn(performance, 'now')
@@ -89,7 +89,7 @@ describe('screenly-js', () => {
         })
       })
 
-      it('when called, should log that the app asked to be skipped', () => {
+      it('when called, should log that app asked to be skipped', () => {
         runScreenlyJs()
         const info = vi.spyOn(console, 'info').mockImplementation(() => {})
 

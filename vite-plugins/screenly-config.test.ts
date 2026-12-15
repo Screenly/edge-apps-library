@@ -68,7 +68,7 @@ function writeMockData(rootDir: string, lines: string[]) {
 describe('screenly-config', () => {
   describe('toSettingString', () => {
     it.each([null, undefined])(
-      'when the value is %s, should return an empty string',
+      'when value is %s, should return empty string',
       (value) => {
         expect(toSettingString(value)).toBe('')
       },
@@ -78,7 +78,7 @@ describe('screenly-config', () => {
       [false, 'false'],
       [42, '42'],
       ['kept', 'kept'],
-    ])('when the value is %j, should return %j', (value, expected) => {
+    ])('when value is %j, should return %j', (value, expected) => {
       expect(toSettingString(value)).toBe(expected)
     })
   })
@@ -90,7 +90,7 @@ describe('screenly-config', () => {
       expect(describeManifestSettings(null)).toEqual([])
     })
 
-    it('when the manifest has other setting types, should list only string and secret settings', () => {
+    it('when manifest has other setting types, should list only string and secret settings', () => {
       expect(fields.map((field) => field.key)).toEqual([
         'state',
         'display_errors',
@@ -99,7 +99,7 @@ describe('screenly-config', () => {
       ])
     })
 
-    it('when help_text has properties, should read the select options and display order', () => {
+    it('when help_text has properties, should read select options and display order', () => {
       expect(fields[0]).toEqual({
         key: 'state',
         title: 'State',
@@ -118,7 +118,7 @@ describe('screenly-config', () => {
       })
     })
 
-    it('when a setting is a boolean marked advanced, should say so', () => {
+    it('when setting is boolean marked advanced, should say so', () => {
       expect(fields[1]).toEqual({
         key: 'display_errors',
         title: 'Display Errors',
@@ -133,7 +133,7 @@ describe('screenly-config', () => {
       })
     })
 
-    it('when help_text is a string, should use it and fall back to the manifest type', () => {
+    it('when help_text is string, should use it and fall back to manifest type', () => {
       expect(fields[2]).toEqual({
         key: 'county',
         title: 'County',
@@ -147,7 +147,7 @@ describe('screenly-config', () => {
       })
     })
 
-    it('when a setting is a global secret, should mark it', () => {
+    it('when setting is global secret, should mark it', () => {
       expect(fields[3]).toEqual({
         key: 'api_key',
         title: 'API key',
@@ -162,7 +162,7 @@ describe('screenly-config', () => {
     })
 
     it.each(['select', 'boolean', 'string'])(
-      'when a secret asks for a %s editor, should keep the secret editor',
+      'when secret asks for %s editor, should keep secret editor',
       (editor) => {
         const [field] = describeManifestSettings(
           parseManifest(
@@ -188,7 +188,7 @@ describe('screenly-config', () => {
       fs.rmSync(rootDir, { recursive: true, force: true })
     })
 
-    it('when there is no mock-data.yml, should use the manifest defaults', () => {
+    it('when there is no mock-data.yml, should use manifest defaults', () => {
       expect(generateMockData(rootDir).settings).toEqual({
         ...defaultScreenlyConfig.settings,
         state: 'all',
@@ -211,13 +211,13 @@ describe('screenly-config', () => {
     )
 
     it.each([
-      ['a leading zero', '02134', '02134'],
-      ['a trailing zero', '1.10', '1.10'],
-      ['a 20-digit id', '12345678901234567890', '12345678901234567890'],
-      ['a hex number', '0x1F', '0x1F'],
-      ['a tilde', '~', '~'],
+      ['leading zero', '02134', '02134'],
+      ['trailing zero', '1.10', '1.10'],
+      ['20-digit id', '12345678901234567890', '12345678901234567890'],
+      ['hex number', '0x1F', '0x1F'],
+      ['tilde', '~', '~'],
     ])(
-      'when a mock value has %s, should pass it exactly as typed',
+      'when mock value has %s, should pass it exactly as typed',
       (_case, typed, expected) => {
         writeMockData(rootDir, ['settings:', `  state: ${typed}`])
 
@@ -255,7 +255,7 @@ describe('screenly-config', () => {
       },
     )
 
-    it('when a manifest default looks like a number, should pass it exactly as typed', () => {
+    it('when manifest default looks like number, should pass it exactly as typed', () => {
       fs.writeFileSync(
         path.join(rootDir, 'screenly.yml'),
         'settings:\n  postal_code:\n    type: string\n    default_value: 02134\n',
@@ -264,7 +264,7 @@ describe('screenly-config', () => {
       expect(generateMockData(rootDir).settings.postal_code).toBe('02134')
     })
 
-    it('when coordinates are quoted, should read them as numbers, like a device', () => {
+    it('when coordinates are quoted, should read them as numbers, as device does', () => {
       writeMockData(rootDir, [
         'metadata:',
         '  coordinates:',
@@ -316,7 +316,7 @@ describe('screenly-config', () => {
       ])
     })
 
-    it('when mock-data.yml is not valid YAML, should warn without quoting the file', () => {
+    it('when mock-data.yml is not valid YAML, should warn without quoting file', () => {
       writeMockData(rootDir, [
         'settings:',
         '  a: [1',
@@ -333,7 +333,7 @@ describe('screenly-config', () => {
       ])
     })
 
-    it('when screenly.yml is not valid YAML, should warn without quoting the file', () => {
+    it('when screenly.yml is not valid YAML, should warn without quoting file', () => {
       fs.writeFileSync(
         path.join(rootDir, 'screenly.yml'),
         'settings:\n  a: [1\n  fake_token: FAKEtoken1\n',
@@ -348,7 +348,7 @@ describe('screenly-config', () => {
       )
     })
 
-    it('when tags is an empty list, should pass no tags', () => {
+    it('when tags is empty list, should pass no tags', () => {
       writeMockData(rootDir, ['metadata:', '  tags: []'])
 
       expect(generateMockData(rootDir).metadata.tags).toEqual([])

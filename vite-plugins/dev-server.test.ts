@@ -106,7 +106,7 @@ describe('dev-server', () => {
       fs.rmSync(rootDir, { recursive: true, force: true })
     })
 
-    it('when the method is GET, should return the manifest fields and current values', async () => {
+    it('when method is GET, should return manifest fields and current values', async () => {
       const { res, done } = response()
 
       handleConfigRequest(request('GET'), res, context)
@@ -117,7 +117,7 @@ describe('dev-server', () => {
       })
     })
 
-    it('when a valid POST arrives, should write mock-data.yml', async () => {
+    it('when valid POST arrives, should write mock-data.yml', async () => {
       const { res, done } = response()
 
       handleConfigRequest(
@@ -136,7 +136,7 @@ describe('dev-server', () => {
       )
     })
 
-    it('when a valid POST arrives, should return the new values', async () => {
+    it('when valid POST arrives, should return new values', async () => {
       const { res, done } = response()
 
       handleConfigRequest(
@@ -197,7 +197,7 @@ describe('dev-server', () => {
       },
     )
 
-    it('when an HTTP/2 POST comes from the dev server origin, should accept it', async () => {
+    it('when HTTP/2 POST comes from dev server origin, should accept it', async () => {
       const { res, done } = response()
       const req = request(
         'POST',
@@ -217,7 +217,7 @@ describe('dev-server', () => {
       })
     })
 
-    it('when a POST has an unknown setting, should refuse it with a 400', async () => {
+    it('when POST has unknown setting, should refuse it with 400', async () => {
       const { res, done } = response()
 
       handleConfigRequest(
@@ -236,7 +236,7 @@ describe('dev-server', () => {
       })
     })
 
-    it('when a POST body is over 1 MiB, should refuse it with a 413', async () => {
+    it('when POST body is over 1 MiB, should refuse it with 413', async () => {
       const { res, done } = response()
 
       handleConfigRequest(
@@ -251,7 +251,7 @@ describe('dev-server', () => {
       })
     })
 
-    it('when the method is not GET or POST, should return a 405', async () => {
+    it('when method is not GET or POST, should return 405', async () => {
       const { res, done } = response()
 
       handleConfigRequest(request('DELETE'), res, context)
@@ -285,15 +285,15 @@ describe('dev-server', () => {
       fs.rmSync(appRoot, { recursive: true, force: true })
     })
 
-    it('when an app is served, should load the entry from dist', () => {
+    it('when app is served, should load entry from dist', () => {
       expect(resolveDevToolsEntry(appRoot, libraryRoot)).toBe(distEntry())
     })
 
-    it('when the library itself is served, should load the entry from src', () => {
+    it('when library itself is served, should load entry from src', () => {
       expect(resolveDevToolsEntry(libraryRoot, libraryRoot)).toBe(srcEntry())
     })
 
-    it('when the library is served through a symlink, should still load the entry from src', () => {
+    it('when library is served through symlink, should still load entry from src', () => {
       const link = path.join(appRoot, 'library')
       fs.symlinkSync(libraryRoot, link)
 
@@ -308,7 +308,7 @@ describe('dev-server', () => {
   })
 
   describe('devToolsInjectionScript', () => {
-    it('when given an entry path, should import and run mountDevServerTools from it', () => {
+    it('when given entry path, should import and run mountDevServerTools from it', () => {
       const script = devToolsInjectionScript('/lib/dev-server-entry.ts')
 
       expect(script).toBe(`
@@ -346,7 +346,7 @@ mountDevServerTools()
       expect(screenlyDevServer().apply).toBe('serve')
     })
 
-    it('when a page is served, should inject the dev tools script', () => {
+    it('when page is served, should inject dev tools script', () => {
       const transformIndexHtml = startPlugin(libraryRoot)
 
       expect(transformIndexHtml()).toEqual([

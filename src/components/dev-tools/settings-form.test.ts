@@ -64,7 +64,7 @@ describe('settings-form', () => {
       field('first', { display_order: 1 }),
     ])
 
-    it('when fields have a display_order, should sort by it, then by manifest order', () => {
+    it('when fields have display_order, should sort by it, then by manifest order', () => {
       expect(basic.map((f) => f.key)).toEqual([
         'first',
         'second',
@@ -73,7 +73,7 @@ describe('settings-form', () => {
       ])
     })
 
-    it('when a field is advanced, should put it in the advanced group', () => {
+    it('when field is advanced, should put it in advanced group', () => {
       expect(advanced.map((f) => f.key)).toEqual(['advanced_first'])
     })
   })
@@ -95,7 +95,7 @@ describe('settings-form', () => {
       expect(form.querySelector('select')!.value).toBe('Ohio')
     })
 
-    it('when current value is not an option, should add it first', () => {
+    it('when current value is not option, should add it first', () => {
       const form = render(
         createSettingRows([stateField], { state: 'Atlantis' }),
       )
@@ -108,7 +108,7 @@ describe('settings-form', () => {
       ])
     })
 
-    it('when current value is not an option, should select it', () => {
+    it('when current value is not option, should select it', () => {
       const form = render(
         createSettingRows([stateField], { state: 'Atlantis' }),
       )
@@ -140,7 +140,7 @@ describe('settings-form', () => {
       })
     })
 
-    it('when CSS can mask text, should mask a secret without a password field', () => {
+    it('when CSS can mask text, should mask secret without password field', () => {
       vi.stubGlobal('CSS', {
         supports: (property: string, value: string) =>
           property === '-webkit-text-security' && value === 'disc',
@@ -171,7 +171,7 @@ describe('settings-form', () => {
       expect(form.querySelector('input')!.autocomplete).toBe('new-password')
     })
 
-    it('when a secret is blank, should not show its default as a placeholder', () => {
+    it('when secret is blank, should not show its default as placeholder', () => {
       const form = render(
         createSettingRows(
           [field('api_key', { type: 'secret', default_value: 'sk-default' })],
@@ -182,7 +182,7 @@ describe('settings-form', () => {
       expect(form.querySelector('input')!.placeholder).toBe('')
     })
 
-    it('when a number setting has a decimal value, should accept it', () => {
+    it('when number setting has decimal value, should accept it', () => {
       const form = render(
         createSettingRows([field('price', { input: 'number' })], {
           price: '13.99',
@@ -193,10 +193,10 @@ describe('settings-form', () => {
     })
 
     it.each([
-      ['the default is Infinity', 'Infinity', '5'],
-      ['the value is not a number', '10', 'all'],
+      ['default is Infinity', 'Infinity', '5'],
+      ['value is not number', '10', 'all'],
     ])(
-      'when a number setting %s, should use a text field that can hold it',
+      'when number setting %s, should use text field that can hold it',
       (_case, defaultValue, value) => {
         const form = render(
           createSettingRows(
@@ -235,7 +235,7 @@ describe('settings-form', () => {
       expect(readSettingValues(form)).toEqual({ content: csv })
     })
 
-    it('when a setting is global, should tag its label', () => {
+    it('when setting is global, should tag its label', () => {
       const form = render(createSettingRows([apiKeyField], { api_key: 'abc' }))
 
       expect(form.querySelector('input')!.labels?.[0].textContent).toBe(
@@ -243,7 +243,7 @@ describe('settings-form', () => {
       )
     })
 
-    it('when a setting has help text, should describe the input with it', () => {
+    it('when setting has help text, should describe input with it', () => {
       const form = render(createSettingRows([apiKeyField], { api_key: 'abc' }))
       const input = form.querySelector('input')!
 
@@ -253,7 +253,7 @@ describe('settings-form', () => {
       ).toBe('From the vendor.')
     })
 
-    it('when a setting has no value, should use its default value', () => {
+    it('when setting has no value, should use its default value', () => {
       const form = render(
         createSettingRows([field('county', { default_value: 'Cook' })], {}),
       )
@@ -263,7 +263,7 @@ describe('settings-form', () => {
   })
 
   describe('readSettingValues', () => {
-    it('when a switch is toggled, should read it back as a string', () => {
+    it('when switch is toggled, should read it back as string', () => {
       const form = render(
         createSettingRows(
           [field('county'), field('display_errors', { input: 'boolean' })],
@@ -291,7 +291,7 @@ describe('settings-form', () => {
       tags: ['Lobby', 'North'],
     }
 
-    it('when nothing is edited, should read back the editable metadata', () => {
+    it('when nothing is edited, should read back editable metadata', () => {
       const form = render(createMetadataRows(metadata))
 
       expect(readMetadataValues(form)).toEqual({
@@ -302,7 +302,7 @@ describe('settings-form', () => {
       })
     })
 
-    it('when a setting has the same name as a metadata field, should read the metadata field', () => {
+    it('when setting has same name as metadata field, should read metadata field', () => {
       const form = render([
         ...createSettingRows([field('location'), field('tags')], {
           location: 'Setting value',
@@ -319,7 +319,7 @@ describe('settings-form', () => {
       })
     })
 
-    it('when a tag contains a comma, should keep it as one tag', () => {
+    it('when tag contains comma, should keep it as one tag', () => {
       const form = render(
         createMetadataRows({ ...metadata, tags: ['Chicago, IL', 'North'] }),
       )
