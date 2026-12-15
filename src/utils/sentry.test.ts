@@ -149,11 +149,15 @@ describe('scrubSensitiveData key matching', () => {
         openweathermap_api_key: 'owm-123',
         googleApiKey: 'gapi-456',
         access_key: 'acc-789',
+        accessKey: 'acc-camel-1',
+        licenseKey: 'lic-camel-2',
         keyboard_layout: 'qwerty',
+        monkey: 'banana',
       },
     )
     const event = {
-      message: 'failed with owm-123, gapi-456, acc-789 on qwerty',
+      message:
+        'failed with owm-123, gapi-456, acc-789, acc-camel-1, lic-camel-2 on qwerty banana',
     } as SentryEvent
 
     const scrubbed = JSON.stringify(scrubSensitiveData(event))
@@ -161,6 +165,9 @@ describe('scrubSensitiveData key matching', () => {
     expect(scrubbed).not.toContain('owm-123')
     expect(scrubbed).not.toContain('gapi-456')
     expect(scrubbed).not.toContain('acc-789')
+    expect(scrubbed).not.toContain('acc-camel-1')
+    expect(scrubbed).not.toContain('lic-camel-2')
     expect(scrubbed).toContain('qwerty')
+    expect(scrubbed).toContain('banana')
   })
 })

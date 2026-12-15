@@ -13,14 +13,18 @@ const SENSITIVE_KEY_PATTERNS = [
 ]
 
 // Matches keys whose last segment is `key`, e.g. `access_key` or `maps-key`,
-// without catching unrelated names such as `keyboard_layout`.
+// without catching unrelated names such as `keyboard_layout` or `monkey`.
 const KEY_SUFFIX = /(^|[_-])key$/
+// The camelCase equivalent, e.g. `accessKey`. Tested against the original key
+// because lowercasing would hide the word boundary.
+const CAMEL_KEY_SUFFIX = /[a-z0-9]Key$/
 
 function isSensitiveKey(key: string): boolean {
   const lowerKey = key.toLowerCase()
   return (
     SENSITIVE_KEY_PATTERNS.some((pattern) => lowerKey.includes(pattern)) ||
-    KEY_SUFFIX.test(lowerKey)
+    KEY_SUFFIX.test(lowerKey) ||
+    CAMEL_KEY_SUFFIX.test(key)
   )
 }
 
