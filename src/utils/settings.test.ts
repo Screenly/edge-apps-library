@@ -7,10 +7,10 @@ import {
   getTheme,
   getCorsProxyUrl,
   signalReady,
+  signalAbort,
 } from './settings'
 import { setupScreenlyMock, resetScreenlyMock } from '../test/mock'
 
-// eslint-disable-next-line max-lines-per-function
 describe('settings utilities', () => {
   beforeEach(() => {
     setupScreenlyMock(
@@ -57,7 +57,6 @@ describe('settings utilities', () => {
     })
   })
 
-  // eslint-disable-next-line max-lines-per-function
   describe('getSettingWithDefault', () => {
     test('should return setting value when it exists', () => {
       expect(getSettingWithDefault('theme', 'light')).toBe('dark')
@@ -198,6 +197,35 @@ describe('settings utilities', () => {
       signalReady()
 
       expect(mockFn).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('signalAbort', () => {
+    test('when player supports it, should return true', () => {
+      screenly.signalAbort = vi.fn(() => {})
+
+      expect(signalAbort()).toBe(true)
+    })
+
+    test('when player supports it, should ask player to skip app', () => {
+      const mockFn = vi.fn(() => {})
+      screenly.signalAbort = mockFn
+
+      signalAbort()
+
+      expect(mockFn).toHaveBeenCalledTimes(1)
+    })
+
+    test('when player has no signalAbort, should return false', () => {
+      delete screenly.signalAbort
+
+      expect(signalAbort()).toBe(false)
+    })
+
+    test('when screenly global is missing, should return false', () => {
+      resetScreenlyMock()
+
+      expect(signalAbort()).toBe(false)
     })
   })
 })

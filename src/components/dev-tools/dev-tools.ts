@@ -1,15 +1,43 @@
+import { devToolsStyles } from './dev-tools.styles.js'
+import { readSession, writeSession } from './session.js'
+
+export type {
+  NetworkMode,
+  ScreenlyDevServerState,
+} from './dev-server-config.js'
+
+/**
+ * A section the dev server adds below the viewport info. The dev server
+ * attaches it, so production bundles don't include its code.
+ */
+export interface DevToolsSection {
+  readonly element: HTMLElement
+  connect(): void
+  disconnect(): void
+}
+
+const COLLAPSED_STORAGE_KEY = 'screenly-devtools:collapsed'
+
+function isTypingTarget(event: KeyboardEvent): boolean {
+  const target = event.composedPath()[0]
+  if (!(target instanceof HTMLElement)) return false
+  return (
+    target.isContentEditable ||
+    ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+  )
+}
+
 /**
  * <edge-app-devtools>
  *
  * Development overlay showing viewport, reference resolution, and scale.
- * Intended to be used alongside <auto-scaler>. Listens for the
- * `scalechange` event dispatched by the scaler.
+ * Listens for the `scalechange` event dispatched by <auto-scaler>.
  *
- * Usage:
+ * It stays hidden unless it has the `dev-server` attribute, which only the
+ * Vite dev server (`edge-apps-scripts dev`) sets. The dev server adds the
+ * element to every page it serves, so apps need no markup. To set the
+ * reference size, add the element yourself; the dev server reuses it:
  * ```html
- * <auto-scaler reference-width="1920" reference-height="1080">
- *   <!-- app content -->
- * </auto-scaler>
  * <edge-app-devtools reference-width="1920" reference-height="1080"></edge-app-devtools>
  * ```
  */
@@ -17,12 +45,21 @@ export class EdgeAppDevToolsElement extends HTMLElement {
   private infoPanel!: HTMLDivElement
   private isVisible = false
   private scale = 1
+  private started = false
+  private body!: HTMLDivElement
+  private collapseButton!: HTMLButtonElement
+  private badges!: HTMLSpanElement
+  private infoSection!: HTMLElement
+  private section: DevToolsSection | null = null
+
+  public collapsedByDefault = false
 
   private boundOnResize = () => this.updateInfo()
   private boundOnKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'd' || event.key === 'D') {
-      this.toggle()
-    }
+    if (event.key !== 'd' && event.key !== 'D') return
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    if (isTypingTarget(event)) return
+    this.toggle()
   }
   private boundOnScaleChange = (event: Event) => {
     const detail = (event as CustomEvent<{ scale: number }>).detail
@@ -32,7 +69,7 @@ export class EdgeAppDevToolsElement extends HTMLElement {
   }
 
   static get observedAttributes() {
-    return ['reference-width', 'reference-height']
+    return ['reference-width', 'reference-height', 'dev-server']
   }
 
   constructor() {
@@ -41,54 +78,41 @@ export class EdgeAppDevToolsElement extends HTMLElement {
     const shadow = this.attachShadow({ mode: 'open' })
 
     const style = document.createElement('style')
-    style.textContent = `
-      :host {
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100vw;
-        height: 100vh;
-        pointer-events: none;
-        z-index: 9999;
-        display: none;
-      }
-
-      :host([hidden]) {
-        display: none;
-      }
-
-      .info-panel {
-        position: fixed;
-        top: 10px;
-        right: 10px;
-        background: rgba(0, 0, 0, 0.8);
-        color: #00ff00;
-        padding: 12px 16px;
-        border-radius: 4px;
-        font-family: 'Courier New', monospace;
-        font-size: 12px;
-        line-height: 1.6;
-        pointer-events: auto;
-        user-select: none;
-        min-width: 200px;
-      }
-
-      .info-panel__title {
-        font-weight: bold;
-        margin-bottom: 8px;
-        border-bottom: 1px solid #00ff00;
-        padding-bottom: 4px;
-      }
-
-      .info-panel__hint {
-        margin-top: 8px;
-        font-size: 10px;
-        color: #888;
-      }
-    `
+    style.textContent = devToolsStyles
 
     this.infoPanel = document.createElement('div')
     this.infoPanel.className = 'info-panel'
+    this.infoPanel.innerHTML = `
+      <div class="info-panel__header">
+        <span class="info-panel__title">Edge App dev tools<span class="badges"></span></span>
+        <button type="button" class="collapse" aria-expanded="true" aria-controls="devtools-body" aria-label="Collapse dev tools">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 7.5 6 4l3.5 3.5"/></svg>
+        </button>
+      </div>
+      <div class="info-panel__body" id="devtools-body">
+        <dl class="stats info-panel__info"></dl>
+        <p class="info-panel__hint">Press <kbd>D</kbd> to show or hide this panel</p>
+      </div>
+    `
+
+    this.body = this.infoPanel.querySelector('.info-panel__body')!
+    this.collapseButton = this.infoPanel.querySelector('.collapse')!
+    this.badges = this.infoPanel.querySelector('.badges')!
+    this.infoSection = this.infoPanel.querySelector('.info-panel__info')!
+
+    this.collapseButton.addEventListener('click', () => {
+      const collapsed = !this.body.hidden
+      this.setCollapsed(collapsed)
+      writeSession(COLLAPSED_STORAGE_KEY, String(collapsed))
+    })
+    // The whole header toggles on click; the button stays the keyboard control.
+    this.infoPanel
+      .querySelector('.info-panel__header')!
+      .addEventListener('click', (event) => {
+        if (!this.collapseButton.contains(event.target as Node)) {
+          this.collapseButton.click()
+        }
+      })
 
     shadow.append(style, this.infoPanel)
   }
@@ -97,30 +121,19 @@ export class EdgeAppDevToolsElement extends HTMLElement {
     this.upgradeProperty('referenceWidth')
     this.upgradeProperty('referenceHeight')
 
-    if (!this.isDevelopmentMode()) {
-      // In production we keep the element present but hidden
-      this.hide()
-      return
-    }
-
-    window.addEventListener('resize', this.boundOnResize)
-    window.addEventListener('keydown', this.boundOnKeyDown)
-
-    // Listen for scalechange events from <auto-scaler> elements
-    // Events bubble up to document level, so we can listen there
-    // This works whether auto-scaler is a parent or sibling
-    document.addEventListener(
-      'scalechange',
-      this.boundOnScaleChange as EventListener,
-    )
-
-    this.show()
-    this.updateInfo()
+    if (this.hasAttribute('dev-server')) this.setUpDevServer()
+    else this.hide()
   }
 
   disconnectedCallback() {
+    this.stop()
+  }
+
+  private stop() {
+    this.started = false
     window.removeEventListener('resize', this.boundOnResize)
     window.removeEventListener('keydown', this.boundOnKeyDown)
+    this.section?.disconnect()
     document.removeEventListener(
       'scalechange',
       this.boundOnScaleChange as EventListener,
@@ -128,22 +141,21 @@ export class EdgeAppDevToolsElement extends HTMLElement {
   }
 
   attributeChangedCallback(
-    _name: string,
+    name: string,
     _oldValue: string | null,
     _newValue: string | null,
   ) {
     if (!this.isConnected) return
+    if (name === 'dev-server') {
+      if (this.hasAttribute('dev-server')) {
+        this.setUpDevServer()
+      } else {
+        this.stop()
+        this.hide()
+      }
+      return
+    }
     this.updateInfo()
-  }
-
-  private isDevelopmentMode(): boolean {
-    const meta = import.meta as { env?: { DEV?: boolean } }
-    return (
-      meta.env?.DEV ||
-      window.location.hostname === 'localhost' ||
-      window.location.hostname === '127.0.0.1' ||
-      window.location.search.includes('dev=true')
-    )
   }
 
   private upgradeProperty(prop: string) {
@@ -168,21 +180,75 @@ export class EdgeAppDevToolsElement extends HTMLElement {
     return Number.isFinite(value) ? value : 1080
   }
 
+  private start() {
+    if (this.started) return
+    this.started = true
+
+    window.addEventListener('resize', this.boundOnResize)
+    window.addEventListener('keydown', this.boundOnKeyDown)
+
+    // Listen for scalechange events from <auto-scaler> elements
+    // Events bubble up to document level, so we can listen there
+    // This works whether auto-scaler is a parent or sibling
+    document.addEventListener(
+      'scalechange',
+      this.boundOnScaleChange as EventListener,
+    )
+
+    const stored = readSession(COLLAPSED_STORAGE_KEY)
+    let collapsed = this.collapsedByDefault
+    if (stored !== null) collapsed = stored === 'true'
+    this.setCollapsed(collapsed)
+    this.show()
+    this.updateInfo()
+  }
+
+  private setCollapsed(collapsed: boolean) {
+    this.body.hidden = collapsed
+    this.collapseButton.setAttribute('aria-expanded', String(!collapsed))
+    let label = 'Collapse dev tools'
+    if (collapsed) label = 'Expand dev tools'
+    this.collapseButton.setAttribute('aria-label', label)
+  }
+
+  private setUpDevServer() {
+    this.start()
+    this.section?.connect()
+  }
+
+  /** Only the first call has an effect. */
+  public attachSection(section: DevToolsSection) {
+    if (this.section) return
+    this.section = section
+    this.infoSection.after(section.element)
+    if (this.isConnected && this.hasAttribute('dev-server')) section.connect()
+  }
+
+  /** `null` clears the badge. */
+  public setBadge(text: string | null) {
+    if (text === null) {
+      this.badges.replaceChildren()
+      return
+    }
+    const badge = document.createElement('span')
+    badge.className = 'badge'
+    badge.textContent = text
+    this.badges.replaceChildren(badge)
+  }
+
   private updateInfo() {
-    if (!this.infoPanel) return
+    if (!this.infoSection) return
 
     const viewportWidth = window.innerWidth
     const viewportHeight = window.innerHeight
     const refWidth = this.referenceWidth
     const refHeight = this.referenceHeight
 
-    this.infoPanel.innerHTML = `
-      <div class="info-panel__title">Edge App Dev Tools</div>
-      <div><strong>Viewport:</strong> ${viewportWidth} × ${viewportHeight}px</div>
-      <div><strong>Reference:</strong> ${refWidth} × ${refHeight}px</div>
-      <div><strong>Scale:</strong> ${this.scale.toFixed(3)}</div>
-      <div><strong>Orientation:</strong> ${viewportWidth >= viewportHeight ? 'Landscape' : 'Portrait'}</div>
-      <div class="info-panel__hint">Press 'D' to toggle</div>
+    this.infoSection.innerHTML = `
+      <div><dt>Viewport</dt><dd>${viewportWidth} × ${viewportHeight}</dd></div>
+      <div><dt>Reference</dt><dd>${refWidth} × ${refHeight}</dd></div>
+      <div><dt>Scale</dt><dd>${this.scale.toFixed(3)}</dd></div>
+      <div><dt>Orientation</dt><dd>${viewportWidth >= viewportHeight ? 'Landscape' : 'Portrait'}</dd></div>
     `
   }
 
