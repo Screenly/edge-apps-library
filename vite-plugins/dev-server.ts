@@ -115,7 +115,8 @@ export function resolveDevToolsEntry(
       'src/components/dev-tools/dev-server-entry.ts',
     )
   }
-  return fs.existsSync(entry) ? entry : null
+  if (!fs.existsSync(entry)) return null
+  return entry
 }
 
 export function devToolsInjectionScript(entry: string): string {

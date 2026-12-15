@@ -49,7 +49,9 @@ function createSelect(
   const select = createElement('select', { id, name })
   const options = [...fieldOptions]
   if (!options.some((option) => option.value === value)) {
-    options.unshift({ label: value === '' ? '(blank)' : value, value })
+    let label = value
+    if (value === '') label = '(blank)'
+    options.unshift({ label, value })
   }
   for (const option of options) {
     select.append(
@@ -112,8 +114,13 @@ function createInput(
   if (isSecret) {
     // A placeholder is plain text, so it would show the default secret.
     placeholder = ''
-    type = masksTextWithCss() ? 'text' : 'password'
+    type = 'password'
+    if (masksTextWithCss()) type = 'text'
   }
+  let autocomplete: HTMLInputElement['autocomplete'] = 'off'
+  // Browsers ignore "off" on a password field but won't fill in a saved
+  // login for "new-password".
+  if (type === 'password') autocomplete = 'new-password'
 
   const input = createElement('input', {
     id,
@@ -121,9 +128,7 @@ function createInput(
     type,
     step,
     value,
-    // Browsers ignore "off" on a password field but won't fill in a saved
-    // login for "new-password".
-    autocomplete: type === 'password' ? 'new-password' : 'off',
+    autocomplete,
     spellcheck: false,
     placeholder,
   })
@@ -199,6 +204,17 @@ export function readSettingValues(root: ParentNode): Record<string, string> {
   return values
 }
 
+function createMetadataInput(
+  common: Partial<HTMLInputElement & HTMLTextAreaElement>,
+  props: Partial<HTMLInputElement>,
+): HTMLInputElement | HTMLTextAreaElement {
+  // One tag per line, so a tag can contain a comma.
+  if (common.name === 'tags') {
+    return createElement('textarea', { ...common, rows: 3 })
+  }
+  return createElement('input', { ...common, type: 'text', ...props })
+}
+
 export function createMetadataRows(
   metadata: ScreenlyMetadata,
 ): HTMLDivElement[] {
@@ -209,18 +225,10 @@ export function createMetadataRows(
     props: Partial<HTMLInputElement> = {},
   ) => {
     const id = `${METADATA_ID_PREFIX}${name}`
-    const common = {
-      id,
-      name,
-      value,
-      autocomplete: 'off' as const,
-      spellcheck: false,
-    }
-    // One tag per line, so a tag can contain a comma.
-    const input =
-      name === 'tags'
-        ? createElement('textarea', { ...common, rows: 3 })
-        : createElement('input', { ...common, type: 'text', ...props })
+    const input = createMetadataInput(
+      { id, name, value, autocomplete: 'off', spellcheck: false },
+      props,
+    )
     input.dataset.metadataKey = name
     return createElement('div', { className: 'field field--stacked' }, [
       createElement('label', { htmlFor: id, textContent: title }),

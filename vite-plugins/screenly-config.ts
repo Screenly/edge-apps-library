@@ -78,7 +78,8 @@ function keepAsWritten(node: unknown): void {
 
 // `a: *z` points at a node that may sit outside settings; keep that one too.
 function resolved(doc: YAML.Document, node: unknown): unknown {
-  return YAML.isAlias(node) ? node.resolve(doc) : node
+  if (YAML.isAlias(node)) return node.resolve(doc)
+  return node
 }
 
 function keepManifestValuesAsWritten(doc: YAML.Document): void {
@@ -104,7 +105,8 @@ export function parseManifest(source: string): Record<string, unknown> | null {
   if (doc.errors.length > 0) throw doc.errors[0]
   keepManifestValuesAsWritten(doc)
   const manifest: unknown = doc.toJS()
-  return isPlainObject(manifest) ? manifest : null
+  if (!isPlainObject(manifest)) return null
+  return manifest
 }
 
 export function readManifest(rootDir: string): Record<string, unknown> | null {

@@ -36,6 +36,10 @@ function detectLayout(doc: YAML.Document, source: string): Layout {
       if (YAML.isSeq(value)) indentSeq ??= depth > 0
     },
   })
+  let eol = '\n'
+  if (source.includes('\r\n')) eol = '\r\n'
+  let ending = '\n'
+  if (source !== '') ending = /(?:\r?\n)*$/.exec(source)![0]
   return {
     options: {
       indent: indent ?? 2,
@@ -43,8 +47,8 @@ function detectLayout(doc: YAML.Document, source: string): Layout {
       flowCollectionPadding: flowCollectionPadding ?? false,
       lineWidth: 0,
     },
-    eol: source.includes('\r\n') ? '\r\n' : '\n',
-    ending: source === '' ? '\n' : /(?:\r?\n)*$/.exec(source)![0],
+    eol,
+    ending,
   }
 }
 
@@ -119,15 +123,18 @@ function setStringStyle(node: YAML.Scalar, value: unknown): void {
 }
 
 /** Numbers (coordinates) are written as their digits, without quotes. */
+function asText(value: unknown): unknown {
+  if (typeof value === 'number') return String(value)
+  return value
+}
+
 function toNode(doc: YAML.Document, value: unknown): YAML.Node {
   if (Array.isArray(value)) {
     const seq = new YAML.YAMLSeq(doc.schema)
     seq.items = value.map((item) => toNode(doc, item))
     return seq
   }
-  const node = doc.createNode(
-    typeof value === 'number' ? String(value) : value,
-  ) as YAML.Scalar
+  const node = doc.createNode(asText(value)) as YAML.Scalar
   setStringStyle(node, value)
   return node
 }
@@ -138,7 +145,7 @@ function toNode(doc: YAML.Document, value: unknown): YAML.Node {
  */
 function setScalar(node: YAML.Scalar, value: unknown): void {
   // A quoted coordinate ('37.3861', as the CLI writes) stays quoted.
-  node.value = typeof value === 'number' ? String(value) : value
+  node.value = asText(value)
   if (node.tag !== 'tag:yaml.org,2002:str') node.tag = undefined
   // A block scalar (| or >) can't hold a one-line value of only spaces, so
   // let yaml pick the style for any value without a line break.
@@ -227,9 +234,9 @@ export function writeMockDataOverrides(
   )
   if (!hasChanges) return
 
-  const source = fs.existsSync(mockDataPath)
-    ? fs.readFileSync(mockDataPath, 'utf8')
-    : ''
+  let source = ''
+  if (fs.existsSync(mockDataPath))
+    source = fs.readFileSync(mockDataPath, 'utf8')
   const doc = parseMockData(source)
   if (doc.errors.length > 0) throw new Error(invalidYamlMessage(doc))
   const layout = detectLayout(doc, source)
