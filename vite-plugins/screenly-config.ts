@@ -167,6 +167,10 @@ export function isCoordinates(value: unknown): value is [number, number] {
   )
 }
 
+export function isTagList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((tag) => typeof tag === 'string')
+}
+
 // The CLI writes coordinates as quoted strings; a device gives numbers.
 function toCoordinates(value: unknown): [number, number] | undefined {
   if (!Array.isArray(value)) return undefined
@@ -194,7 +198,7 @@ function applyCoordinates(
 
 function applyTags(value: unknown, screenlyConfig: BaseScreenlyMockData): void {
   if (value === undefined) return
-  if (!Array.isArray(value) || !value.every((tag) => typeof tag === 'string')) {
+  if (!isTagList(value)) {
     console.warn(
       'Ignoring metadata.tags in mock-data.yml: expected a list of strings.',
     )

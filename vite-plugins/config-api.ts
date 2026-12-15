@@ -3,7 +3,7 @@ import type {
   DevServerConfigUpdate,
   EditableMetadata,
 } from '../src/components/dev-tools/dev-server-config.ts'
-import { isCoordinates, isPlainObject } from './screenly-config.ts'
+import { isCoordinates, isPlainObject, isTagList } from './screenly-config.ts'
 
 // Same value as in src/; the published package doesn't ship src/.
 export const DEV_SERVER_CONFIG_PATH = '/__screenly/config'
@@ -46,7 +46,7 @@ function validateMetadataField(
       }
       return { value }
     case 'tags':
-      if (!Array.isArray(value) || !value.every((t) => typeof t === 'string')) {
+      if (!isTagList(value)) {
         return { error: 'tags must be a list of strings.' }
       }
       return { value }
