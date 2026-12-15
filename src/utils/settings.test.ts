@@ -201,15 +201,22 @@ describe('settings utilities', () => {
   })
 
   describe('signalAbort', () => {
-    test('asks the player to skip the app when it can', () => {
+    test('when player supports it, should return true', () => {
+      screenly.signalAbort = vi.fn(() => {})
+
+      expect(signalAbort()).toBe(true)
+    })
+
+    test('when player supports it, should ask player to skip app', () => {
       const mockFn = vi.fn(() => {})
       screenly.signalAbort = mockFn
 
-      expect(signalAbort()).toBe(true)
+      signalAbort()
+
       expect(mockFn).toHaveBeenCalledTimes(1)
     })
 
-    test('returns false on players without signalAbort', () => {
+    test('when player has no signalAbort, should return false', () => {
       delete screenly.signalAbort
 
       expect(signalAbort()).toBe(false)

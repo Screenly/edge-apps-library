@@ -42,7 +42,7 @@ describe('config-api', () => {
         'Setting state must be a string.',
       ],
       [
-        'settings is not an object',
+        'settings is not object',
         { settings: [] },
         '`settings` must be an object.',
       ],
@@ -57,12 +57,12 @@ describe('config-api', () => {
         'coordinates must be [latitude, longitude].',
       ],
       [
-        'tags is not a list',
+        'tags is not list',
         { metadata: { tags: 'Lobby' } },
         'tags must be a list of strings.',
       ],
       [
-        'location is not a string',
+        'location is not string',
         { metadata: { location: 1 } },
         'location must be a string.',
       ],
