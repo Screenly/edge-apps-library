@@ -9,6 +9,7 @@ import {
   generateMockData,
   parseManifest,
   toSettingString,
+  type BaseScreenlyMockData,
 } from './screenly-config.ts'
 
 const MANIFEST = `
@@ -197,22 +198,17 @@ describe('screenly-config', () => {
       })
     })
 
-    it('when mock values are blank or booleans, should pass them as strings', () => {
-      writeMockData(rootDir, [
-        'settings:',
-        '  state: Ohio',
-        '  county:',
-        '  display_errors: true',
-      ])
+    it.each([
+      ['blank', '', ''],
+      ['boolean', 'true', 'true'],
+    ])(
+      'when mock value is %s, should pass it as string',
+      (_case, typed, expected) => {
+        writeMockData(rootDir, ['settings:', `  county: ${typed}`])
 
-      const { settings } = generateMockData(rootDir)
-
-      expect([
-        settings.state,
-        settings.county,
-        settings.display_errors,
-      ]).toEqual(['Ohio', '', 'true'])
-    })
+        expect(generateMockData(rootDir).settings.county).toBe(expected)
+      },
+    )
 
     it.each([
       ['a leading zero', '02134', '02134'],
@@ -229,26 +225,35 @@ describe('screenly-config', () => {
       },
     )
 
-    it('when values are aliases of anchors elsewhere, should pass them exactly as typed', () => {
-      writeMockData(rootDir, [
-        'defaults:',
-        '  zip: &zip 02134',
-        '  tags: &tags [001, x]',
-        'settings:',
-        '  state: *zip',
-        'metadata:',
-        '  location: *zip',
-        '  tags: *tags',
-      ])
-
-      const { settings, metadata } = generateMockData(rootDir)
-
-      expect([settings.state, metadata.location, metadata.tags]).toEqual([
+    it.each([
+      ['setting', (mock: BaseScreenlyMockData) => mock.settings.state, '02134'],
+      [
+        'metadata field',
+        (mock: BaseScreenlyMockData) => mock.metadata.location,
         '02134',
-        '02134',
+      ],
+      [
+        'tags',
+        (mock: BaseScreenlyMockData) => mock.metadata.tags,
         ['001', 'x'],
-      ])
-    })
+      ],
+    ])(
+      'when %s is alias of anchor elsewhere, should pass it exactly as typed',
+      (_case, read, expected) => {
+        writeMockData(rootDir, [
+          'defaults:',
+          '  zip: &zip 02134',
+          '  tags: &tags [001, x]',
+          'settings:',
+          '  state: *zip',
+          'metadata:',
+          '  location: *zip',
+          '  tags: *tags',
+        ])
+
+        expect(read(generateMockData(rootDir))).toEqual(expected)
+      },
+    )
 
     it('when a manifest default looks like a number, should pass it exactly as typed', () => {
       fs.writeFileSync(
@@ -284,21 +289,31 @@ describe('screenly-config', () => {
       ])
     })
 
-    it.each([
-      ['tags is a single word', 'Lobby'],
+    const invalidTags = [
+      ['tags is single word', 'Lobby'],
       ['tags is blank', ''],
-      ['tags is a map', '{ floor: 1 }'],
-      ['a tag is a list', '[[lobby]]'],
-    ])('when %s, should keep the default tags and warn', (_case, tags) => {
+      ['tags is map', '{ floor: 1 }'],
+      ['tag is list', '[[lobby]]'],
+    ]
+
+    it.each(invalidTags)('when %s, should keep default tags', (_case, tags) => {
+      writeMockData(rootDir, ['metadata:', `  tags: ${tags}`])
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+      expect(generateMockData(rootDir).metadata.tags).toEqual(['Development'])
+    })
+
+    it.each(invalidTags)('when %s, should warn', (_case, tags) => {
       writeMockData(rootDir, ['metadata:', `  tags: ${tags}`])
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
-      expect(generateMockData(rootDir).metadata.tags).toEqual(
-        defaultScreenlyConfig.metadata.tags,
-      )
-      expect(warn).toHaveBeenCalledWith(
-        'Ignoring metadata.tags in mock-data.yml: expected a list of strings.',
-      )
+      generateMockData(rootDir)
+
+      expect(warn.mock.calls).toEqual([
+        [
+          'Ignoring metadata.tags in mock-data.yml: expected a list of strings.',
+        ],
+      ])
     })
 
     it('when mock-data.yml is not valid YAML, should warn without quoting the file', () => {
@@ -339,23 +354,38 @@ describe('screenly-config', () => {
       expect(generateMockData(rootDir).metadata.tags).toEqual([])
     })
 
-    it.each([
-      ['the latitude is out of range', '[91, 0]'],
-      ['the longitude is out of range', '[0, 181]'],
+    const invalidCoordinates = [
+      ['latitude is out of range', '[91, 0]'],
+      ['longitude is out of range', '[0, 181]'],
       ['there is one value', '[1]'],
-      ['the values are text', '[north, west]'],
-    ])(
-      'when %s, should keep the default coordinates and warn',
+      ['values are text', '[north, west]'],
+    ]
+
+    it.each(invalidCoordinates)(
+      'when %s, should keep default coordinates',
+      (_case, coordinates) => {
+        writeMockData(rootDir, ['metadata:', `  coordinates: ${coordinates}`])
+        vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+        expect(generateMockData(rootDir).metadata.coordinates).toEqual([
+          37.3861, -122.0839,
+        ])
+      },
+    )
+
+    it.each(invalidCoordinates)(
+      'when %s, should warn',
       (_case, coordinates) => {
         writeMockData(rootDir, ['metadata:', `  coordinates: ${coordinates}`])
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
-        expect(generateMockData(rootDir).metadata.coordinates).toEqual(
-          defaultScreenlyConfig.metadata.coordinates,
-        )
-        expect(warn).toHaveBeenCalledWith(
-          'Ignoring metadata.coordinates in mock-data.yml: expected [latitude, longitude].',
-        )
+        generateMockData(rootDir)
+
+        expect(warn.mock.calls).toEqual([
+          [
+            'Ignoring metadata.coordinates in mock-data.yml: expected [latitude, longitude].',
+          ],
+        ])
       },
     )
   })
@@ -391,31 +421,43 @@ describe('screenly-config', () => {
       })
     })
 
-    it('when select options look like numbers, should pass them exactly as typed', () => {
-      fs.writeFileSync(
-        path.join(rootDir, 'screenly.yml'),
-        [
-          'settings:',
-          '  postal_code:',
-          '    type: string',
-          '    default_value: 02134',
-          '    help_text:',
-          '      properties:',
-          '        type: select',
-          '        options:',
-          '          - label: 1.10',
-          '            value: 007',
-          '',
-        ].join('\n'),
-      )
+    describe('when manifest values look like numbers', () => {
+      beforeEach(() => {
+        fs.writeFileSync(
+          path.join(rootDir, 'screenly.yml'),
+          [
+            'settings:',
+            '  postal_code:',
+            '    type: string',
+            '    default_value: 02134',
+            '    help_text:',
+            '      properties:',
+            '        type: select',
+            '        options:',
+            '          - label: 1.10',
+            '            value: 007',
+            '',
+          ].join('\n'),
+        )
+      })
 
-      const [field] = buildDevServerConfig(
-        rootDir,
-        defaultScreenlyConfig,
-      ).settings
+      it('should pass default exactly as typed', () => {
+        const [field] = buildDevServerConfig(
+          rootDir,
+          defaultScreenlyConfig,
+        ).settings
 
-      expect(field.default_value).toBe('02134')
-      expect(field.options).toEqual([{ label: '1.10', value: '007' }])
+        expect(field.default_value).toBe('02134')
+      })
+
+      it('should pass select options exactly as typed', () => {
+        const [field] = buildDevServerConfig(
+          rootDir,
+          defaultScreenlyConfig,
+        ).settings
+
+        expect(field.options).toEqual([{ label: '1.10', value: '007' }])
+      })
     })
   })
 })

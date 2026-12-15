@@ -95,28 +95,51 @@ describe('dev-tools', () => {
   })
 
   describe('<edge-app-devtools> collapsing', () => {
-    it('when collapsedByDefault is set, should start collapsed', () => {
-      const root = createDevTools({ collapsedByDefault: true }).shadowRoot!
-      const button = root.querySelector<HTMLButtonElement>('.collapse')!
+    describe('when collapsedByDefault is set', () => {
+      let root: ShadowRoot
 
-      expect(root.querySelector<HTMLElement>('.info-panel__body')!.hidden).toBe(
-        true,
-      )
-      expect(button.getAttribute('aria-expanded')).toBe('false')
-      expect(button.getAttribute('aria-label')).toBe('Expand dev tools')
+      beforeEach(() => {
+        root = createDevTools({ collapsedByDefault: true }).shadowRoot!
+      })
+
+      it('should hide body', () => {
+        expect(
+          root.querySelector<HTMLElement>('.info-panel__body')!.hidden,
+        ).toBe(true)
+      })
+
+      it('should mark collapse button as not expanded', () => {
+        expect(
+          root.querySelector('.collapse')!.getAttribute('aria-expanded'),
+        ).toBe('false')
+      })
+
+      it('should label collapse button to expand', () => {
+        expect(
+          root.querySelector('.collapse')!.getAttribute('aria-label'),
+        ).toBe('Expand dev tools')
+      })
     })
 
-    it('when the collapse button is clicked, should remember the choice', () => {
-      const root = createDevTools({ collapsedByDefault: true }).shadowRoot!
+    describe('when collapse button is clicked', () => {
+      let root: ShadowRoot
 
-      root.querySelector<HTMLButtonElement>('.collapse')!.click()
+      beforeEach(() => {
+        root = createDevTools({ collapsedByDefault: true }).shadowRoot!
+        root.querySelector<HTMLButtonElement>('.collapse')!.click()
+      })
 
-      expect(root.querySelector<HTMLElement>('.info-panel__body')!.hidden).toBe(
-        false,
-      )
-      expect(sessionStorage.getItem('screenly-devtools:collapsed')).toBe(
-        'false',
-      )
+      it('should show body', () => {
+        expect(
+          root.querySelector<HTMLElement>('.info-panel__body')!.hidden,
+        ).toBe(false)
+      })
+
+      it('should remember choice for session', () => {
+        expect(sessionStorage.getItem('screenly-devtools:collapsed')).toBe(
+          'false',
+        )
+      })
     })
 
     it('when the header is clicked, should toggle the body', () => {
@@ -130,13 +153,21 @@ describe('dev-tools', () => {
   })
 
   describe('attachSection', () => {
-    it('when the dev-server attribute is set, should show and connect the section', () => {
+    it('when dev-server attribute is set, should connect section', () => {
       const element = createDevTools()
       const section = createSection()
 
       element.attachSection(section)
 
       expect(section.connect).toHaveBeenCalledTimes(1)
+    })
+
+    it('when dev-server attribute is set, should show section', () => {
+      const element = createDevTools()
+      const section = createSection()
+
+      element.attachSection(section)
+
       expect(element.shadowRoot!.contains(section.element)).toBe(true)
     })
 

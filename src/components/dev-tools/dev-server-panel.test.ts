@@ -261,18 +261,23 @@ describe('dev-server-panel', () => {
     })
 
     describe('signals', () => {
-      it('when the app has not signalled, should show waiting and not called', async () => {
+      it('when app has not signalled ready, should show waiting', async () => {
         const panel = await connectPanel()
 
         expect(panel.element.querySelector('.ready-status')!.textContent).toBe(
           'Waiting',
         )
+      })
+
+      it('when app has not asked to skip, should show not called', async () => {
+        const panel = await connectPanel()
+
         expect(panel.element.querySelector('.skip-status')!.textContent).toBe(
           'Not called',
         )
       })
 
-      it('when the app signals ready, should show the time', async () => {
+      it('when app signals ready, should show time as success', async () => {
         const panel = await connectPanel()
         const ready = panel.element.querySelector<HTMLElement>('.ready-status')!
 
@@ -282,11 +287,13 @@ describe('dev-server-panel', () => {
         })
         window.dispatchEvent(new CustomEvent('screenly:ready'))
 
-        expect(ready.textContent).toBe('640 ms')
-        expect(ready.dataset.tone).toBe('success')
+        expect({ text: ready.textContent, tone: ready.dataset.tone }).toEqual({
+          text: '640 ms',
+          tone: 'success',
+        })
       })
 
-      it('when the app asks to skip, should show the time as a warning', async () => {
+      it('when app asks to skip, should show time as warning', async () => {
         const panel = await connectPanel()
         const skip = panel.element.querySelector<HTMLElement>('.skip-status')!
 
@@ -296,8 +303,10 @@ describe('dev-server-panel', () => {
         })
         window.dispatchEvent(new CustomEvent('screenly:abort'))
 
-        expect(skip.textContent).toBe('Skipped · 900 ms')
-        expect(skip.dataset.tone).toBe('warning')
+        expect({ text: skip.textContent, tone: skip.dataset.tone }).toEqual({
+          text: 'Skipped · 900 ms',
+          tone: 'warning',
+        })
       })
     })
 
@@ -314,13 +323,19 @@ describe('dev-server-panel', () => {
         return panel.element.querySelector<HTMLButtonElement>('.network-apply')!
       }
 
-      it('when a mode is picked, should enable Apply but not store it yet', async () => {
+      it('when mode is picked, should enable Apply', async () => {
         const panel = await connectPanel()
 
-        pick(panel, 'offline')
         pick(panel, 'hang')
 
         expect(applyButton(panel).disabled).toBe(false)
+      })
+
+      it('when mode is picked, should not store it before Apply', async () => {
+        const panel = await connectPanel()
+
+        pick(panel, 'hang')
+
         expect(sessionStorage.getItem(NETWORK_STORAGE_KEY)).toBeNull()
       })
 
@@ -348,42 +363,57 @@ describe('dev-server-panel', () => {
     })
 
     describe('saving', () => {
-      it('when a setting changed, should post only that setting', async () => {
+      async function saveChangedState(): Promise<DevServerPanel> {
         const panel = await connectPanel()
         panel.element.querySelector<HTMLSelectElement>(
           'select[name="state"]',
         )!.value = 'Ohio'
-
         panel.element.querySelector('form')!.requestSubmit()
-        await vi.waitUntil(() => fetchMock.mock.calls.length === 2)
+        await vi.waitUntil(() =>
+          panel.element
+            .querySelector('.status')!
+            .textContent!.startsWith("Couldn't"),
+        )
+        return panel
+      }
 
-        const [, init] = fetchMock.mock.calls[1] as [string, RequestInit]
-        expect(init.method).toBe('POST')
-        expect(JSON.parse(init.body as string)).toEqual({
-          settings: { state: 'Ohio' },
+      function submitButton(panel: DevServerPanel) {
+        return panel.element.querySelector<HTMLButtonElement>(
+          '[type="submit"]',
+        )!
+      }
+
+      it('when setting changed, should post only that setting', async () => {
+        await saveChangedState()
+
+        expect(fetchMock).toHaveBeenLastCalledWith('/__screenly/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{"settings":{"state":"Ohio"}}',
         })
       })
 
-      it('when the server refuses the save, should show its error, allow a retry and keep focus on Save', async () => {
-        const panel = await connectPanel()
-        const status = panel.element.querySelector('.status')!
-        panel.element.querySelector<HTMLSelectElement>(
-          'select[name="state"]',
-        )!.value = 'Ohio'
+      it('when server refuses save, should show its error', async () => {
+        const panel = await saveChangedState()
 
-        panel.element.querySelector('form')!.requestSubmit()
-        await vi.waitUntil(() => status.textContent!.startsWith("Couldn't"))
-
-        const submit =
-          panel.element.querySelector<HTMLButtonElement>('[type="submit"]')!
-        expect([
-          status.textContent,
-          submit.disabled,
-          document.activeElement === submit,
-        ]).toEqual(["Couldn't save: Unknown setting: x.", false, true])
+        expect(panel.element.querySelector('.status')!.textContent).toBe(
+          "Couldn't save: Unknown setting: x.",
+        )
       })
 
-      it('when nothing changed, should not post', async () => {
+      it('when server refuses save, should enable Save for retry', async () => {
+        const panel = await saveChangedState()
+
+        expect(submitButton(panel).disabled).toBe(false)
+      })
+
+      it('when server refuses save, should keep focus on Save', async () => {
+        const panel = await saveChangedState()
+
+        expect(document.activeElement).toBe(submitButton(panel))
+      })
+
+      it('when nothing changed, should say so', async () => {
         const panel = await connectPanel()
 
         panel.element.querySelector('form')!.requestSubmit()
@@ -391,12 +421,19 @@ describe('dev-server-panel', () => {
         expect(panel.element.querySelector('.status')!.textContent).toBe(
           'No changes to save.',
         )
+      })
+
+      it('when nothing changed, should not post', async () => {
+        const panel = await connectPanel()
+
+        panel.element.querySelector('form')!.requestSubmit()
+
         expect(fetchMock).toHaveBeenCalledTimes(1)
       })
     })
 
     describe('reverting', () => {
-      it('when Revert is pressed, should restore the values, keep focus on Revert and say so', async () => {
+      async function revertChangedState(): Promise<DevServerPanel> {
         const panel = await connectPanel()
         panel.element.querySelector<HTMLSelectElement>(
           'select[name="state"]',
@@ -404,15 +441,34 @@ describe('dev-server-panel', () => {
         const revert =
           panel.element.querySelector<HTMLButtonElement>('[type="reset"]')!
         revert.focus()
-
         revert.click()
+        return panel
+      }
 
-        const form = panel.element.querySelector('form')!
-        expect([
-          form.querySelector<HTMLSelectElement>('select[name="state"]')!.value,
-          document.activeElement === form.querySelector('[type="reset"]'),
-          form.querySelector('.status')!.textContent,
-        ]).toEqual(['all', true, 'Changes reverted.'])
+      it('when Revert is pressed, should restore values', async () => {
+        const panel = await revertChangedState()
+
+        expect(
+          panel.element.querySelector<HTMLSelectElement>(
+            'select[name="state"]',
+          )!.value,
+        ).toBe('all')
+      })
+
+      it('when Revert is pressed, should keep focus on Revert', async () => {
+        const panel = await revertChangedState()
+
+        expect(document.activeElement).toBe(
+          panel.element.querySelector('[type="reset"]'),
+        )
+      })
+
+      it('when Revert is pressed, should say so', async () => {
+        const panel = await revertChangedState()
+
+        expect(panel.element.querySelector('.status')!.textContent).toBe(
+          'Changes reverted.',
+        )
       })
     })
   })

@@ -16,7 +16,7 @@ function runScreenlyJs() {
 
 describe('screenly-js', () => {
   describe('NETWORK_STORAGE_KEY', () => {
-    it('should match the key the panel writes', () => {
+    it('when panel stores network mode, should use same key', () => {
       expect(NETWORK_STORAGE_KEY).toBe(PANEL_NETWORK_KEY)
     })
   })
@@ -115,26 +115,43 @@ describe('screenly-js', () => {
     })
 
     describe('network simulator', () => {
-      it('when online, should leave fetch alone', () => {
+      const OFFLINE_ERROR = new TypeError('Failed to fetch (simulated offline)')
+
+      function useNetwork(mode: string) {
+        sessionStorage.setItem(NETWORK_STORAGE_KEY, mode)
+        runScreenlyJs()
+      }
+
+      it('when online, should report network as online', () => {
         runScreenlyJs()
 
         expect(testWindow.__screenlyDevServer!.network).toBe('online')
+      })
+
+      it('when online, should leave fetch alone', () => {
+        runScreenlyJs()
+
         expect(window.fetch).toBe(fetchSpy)
       })
 
       it('when offline, should reject cross-origin requests', async () => {
-        sessionStorage.setItem(NETWORK_STORAGE_KEY, 'offline')
-        runScreenlyJs()
+        useNetwork('offline')
 
         await expect(
           window.fetch('https://api.example.com/data'),
-        ).rejects.toThrow(new TypeError('Failed to fetch (simulated offline)'))
+        ).rejects.toThrow(OFFLINE_ERROR)
+      })
+
+      it('when offline, should not send cross-origin requests', async () => {
+        useNetwork('offline')
+
+        await window.fetch('https://api.example.com/data').catch(() => {})
+
         expect(fetchSpy).not.toHaveBeenCalled()
       })
 
       it('when offline, should let same-origin requests through', async () => {
-        sessionStorage.setItem(NETWORK_STORAGE_KEY, 'offline')
-        runScreenlyJs()
+        useNetwork('offline')
 
         await window.fetch('/__screenly/config')
 
@@ -144,8 +161,7 @@ describe('screenly-js', () => {
       it.each(['data:text/plain,hi', 'blob:https://example.com/1'])(
         'when offline, should let %s through',
         async (url) => {
-          sessionStorage.setItem(NETWORK_STORAGE_KEY, 'offline')
-          runScreenlyJs()
+          useNetwork('offline')
 
           await window.fetch(url)
 
@@ -153,57 +169,83 @@ describe('screenly-js', () => {
         },
       )
 
-      it('when offline and <base href> points to another origin, should reject relative requests', async () => {
-        const base = document.createElement('base')
-        base.href = 'https://api.example.com/'
-        document.head.append(base)
-        sessionStorage.setItem(NETWORK_STORAGE_KEY, 'offline')
-        runScreenlyJs()
+      describe('when offline and <base href> points to another origin', () => {
+        let base: HTMLBaseElement
 
-        try {
-          await expect(window.fetch('data.json')).rejects.toThrow(
-            new TypeError('Failed to fetch (simulated offline)'),
-          )
-          expect(fetchSpy).not.toHaveBeenCalled()
-        } finally {
+        beforeEach(() => {
+          base = document.createElement('base')
+          base.href = 'https://api.example.com/'
+          document.head.append(base)
+          useNetwork('offline')
+        })
+
+        afterEach(() => {
           base.remove()
-        }
+        })
+
+        it('should reject relative requests', async () => {
+          await expect(window.fetch('data.json')).rejects.toThrow(OFFLINE_ERROR)
+        })
+
+        it('should not send relative requests', async () => {
+          await window.fetch('data.json').catch(() => {})
+
+          expect(fetchSpy).not.toHaveBeenCalled()
+        })
       })
 
       it('when offline, should report navigator.onLine as false', () => {
-        sessionStorage.setItem(NETWORK_STORAGE_KEY, 'offline')
-        runScreenlyJs()
+        useNetwork('offline')
 
         expect(navigator.onLine).toBe(false)
       })
 
-      it.each(['offline', 'hang'])(
-        'when %s and the URL is invalid, should reject instead of throwing',
-        async (mode) => {
-          sessionStorage.setItem(NETWORK_STORAGE_KEY, mode)
-          runScreenlyJs()
+      describe.each(['offline', 'hang'])(
+        'when %s and URL is invalid',
+        (mode) => {
+          beforeEach(() => {
+            useNetwork(mode)
+          })
 
-          let request: Promise<Response> | undefined
-          expect(() => {
-            request = window.fetch('http://[')
-          }).not.toThrow()
-          await expect(request).rejects.toThrow(TypeError)
-          expect(fetchSpy).not.toHaveBeenCalled()
+          it('should not throw when called', () => {
+            expect(() => {
+              window.fetch('http://[').catch(() => {})
+            }).not.toThrow()
+          })
+
+          it('should reject with TypeError', async () => {
+            await expect(window.fetch('http://[')).rejects.toThrow(TypeError)
+          })
+
+          it('should not send request', async () => {
+            await window.fetch('http://[').catch(() => {})
+
+            expect(fetchSpy).not.toHaveBeenCalled()
+          })
         },
       )
 
-      it('when hanging, should wait until the request is aborted', async () => {
-        sessionStorage.setItem(NETWORK_STORAGE_KEY, 'hang')
-        runScreenlyJs()
-        const controller = new AbortController()
+      describe('when hanging and request is aborted', () => {
+        let request: Promise<Response>
 
-        const request = window.fetch('https://api.example.com/data', {
-          signal: controller.signal,
+        beforeEach(() => {
+          useNetwork('hang')
+          const controller = new AbortController()
+          request = window.fetch('https://api.example.com/data', {
+            signal: controller.signal,
+          })
+          controller.abort()
         })
-        controller.abort()
 
-        await expect(request).rejects.toMatchObject({ name: 'AbortError' })
-        expect(fetchSpy).not.toHaveBeenCalled()
+        it('should reject with AbortError', async () => {
+          await expect(request).rejects.toMatchObject({ name: 'AbortError' })
+        })
+
+        it('should not send request', async () => {
+          await request.catch(() => {})
+
+          expect(fetchSpy).not.toHaveBeenCalled()
+        })
       })
     })
   })

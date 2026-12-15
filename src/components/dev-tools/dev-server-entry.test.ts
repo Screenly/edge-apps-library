@@ -33,45 +33,77 @@ describe('dev-server-entry', () => {
   })
 
   describe('mountDevServerTools', () => {
-    it('when the page has no dev tools, should add a collapsed one with the panel', () => {
-      const element = mountDevServerTools()
-      const root = element.shadowRoot!
+    describe('when page has no dev tools', () => {
+      let element: HTMLElement
 
-      expect(document.querySelector('edge-app-devtools')).toBe(element)
-      expect(element.style.display).toBe('block')
-      expect(root.querySelector<HTMLElement>('.info-panel__body')!.hidden).toBe(
-        true,
-      )
-      expect(root.querySelectorAll('.dev-server')).toHaveLength(1)
+      beforeEach(() => {
+        element = mountDevServerTools()
+      })
+
+      it('should add one to page', () => {
+        expect(document.querySelector('edge-app-devtools')).toBe(element)
+      })
+
+      it('should show it', () => {
+        expect(element.style.display).toBe('block')
+      })
+
+      it('should start collapsed', () => {
+        expect(
+          element.shadowRoot!.querySelector<HTMLElement>('.info-panel__body')!
+            .hidden,
+        ).toBe(true)
+      })
+
+      it('should add dev server panel', () => {
+        expect(
+          element.shadowRoot!.querySelectorAll('.dev-server'),
+        ).toHaveLength(1)
+      })
     })
 
-    it('when the app placed its own element, should reuse it', () => {
-      const own = document.createElement('edge-app-devtools')
-      own.setAttribute('reference-width', '1080')
-      document.body.append(own)
+    describe('when app placed its own element', () => {
+      let own: HTMLElement
+      let element: HTMLElement
 
-      const element = mountDevServerTools()
+      beforeEach(() => {
+        own = document.createElement('edge-app-devtools')
+        document.body.append(own)
+        element = mountDevServerTools()
+      })
 
-      expect(element).toBe(own)
-      expect(document.querySelectorAll('edge-app-devtools')).toHaveLength(1)
-      expect(element.shadowRoot!.querySelectorAll('.dev-server')).toHaveLength(
-        1,
-      )
+      it('should reuse it', () => {
+        expect(element).toBe(own)
+      })
+
+      it('should not add second element', () => {
+        expect(document.querySelectorAll('edge-app-devtools')).toHaveLength(1)
+      })
+
+      it('should add dev server panel to it', () => {
+        expect(own.shadowRoot!.querySelectorAll('.dev-server')).toHaveLength(1)
+      })
     })
 
-    it('when the app placed its own element in a scaled container, should move it to the body', () => {
-      const scaler = document.createElement('auto-scaler')
-      const own = document.createElement('edge-app-devtools')
-      scaler.append(own)
-      document.body.append(scaler)
+    describe('when app placed its own element in scaled container', () => {
+      let own: HTMLElement
+      let element: HTMLElement
 
-      const element = mountDevServerTools()
+      beforeEach(() => {
+        const scaler = document.createElement('auto-scaler')
+        own = document.createElement('edge-app-devtools')
+        scaler.append(own)
+        document.body.append(scaler)
+        element = mountDevServerTools()
+      })
 
-      expect(element).toBe(own)
-      expect(element.parentElement).toBe(document.body)
-      expect(element.shadowRoot!.querySelectorAll('.dev-server')).toHaveLength(
-        1,
-      )
+      it('should reuse it', () => {
+        expect(element).toBe(own)
+      })
+
+      it('should move it to body', () => {
+        expect(own.parentElement).toBe(document.body)
+      })
     })
 
     it('when called twice, should keep one panel', () => {

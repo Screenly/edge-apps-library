@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import YAML from 'yaml'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -204,10 +203,10 @@ describe('mock-data-file', () => {
     })
 
     it.each([
-      ['a literal block', '|'],
-      ['a folded block', '>'],
+      ['literal block', '|'],
+      ['folded block', '>'],
     ])(
-      'when %s gets a value of only spaces, should keep the spaces',
+      'when %s gets value of only spaces, should quote it',
       (_case, indicator) => {
         fs.writeFileSync(
           mockDataPath,
@@ -216,22 +215,24 @@ describe('mock-data-file', () => {
 
         writeMockDataOverrides(mockDataPath, { settings: { state: ' ' } })
 
-        expect(
-          YAML.parse(fs.readFileSync(mockDataPath, 'utf8')).settings.state,
-        ).toBe(' ')
+        expect(fs.readFileSync(mockDataPath, 'utf8')).toBe(
+          "settings:\n  state: ' '\n",
+        )
       },
     )
 
-    it.each([' \n', '\n \n', '\t\n'])(
-      'when a value is only spaces and line breaks (%j), should keep it exactly',
-      (value) => {
+    it.each([
+      [' \n', 'settings:\n  state: "\\ \\n"\n'],
+      ['\n \n', 'settings:\n  state: "\\n\\ \\n"\n'],
+      ['\t\n', 'settings:\n  state: "\\t\\n"\n'],
+    ])(
+      'when value is only spaces and line breaks (%j), should write it escaped',
+      (value, expected) => {
         fs.writeFileSync(mockDataPath, 'settings:\n  state: |\n    a\n')
 
         writeMockDataOverrides(mockDataPath, { settings: { state: value } })
 
-        expect(
-          YAML.parse(fs.readFileSync(mockDataPath, 'utf8')).settings.state,
-        ).toBe(value)
+        expect(fs.readFileSync(mockDataPath, 'utf8')).toBe(expected)
       },
     )
 
@@ -250,19 +251,19 @@ describe('mock-data-file', () => {
         'a removed list item has an anchor used elsewhere',
         'metadata:\n  tags: [a, &x b]\n  location: *x\n',
         { metadata: { tags: ['a'] } },
-        { metadata: { tags: ['a'], location: 'b' } },
+        'metadata:\n  tags: [a]\n  location: b\n',
       ],
       [
         'a section is an alias',
         'base: &base\n  a: x\n  b: keep\nsettings: *base\n',
         { settings: { a: 'y' } },
-        { base: { a: 'x', b: 'keep' }, settings: { a: 'y', b: 'keep' } },
+        'base: &base\n  a: x\n  b: keep\nsettings:\n  a: y\n  b: keep\n',
       ],
       [
         'a section has an anchor used elsewhere',
         'metadata: &m\n  location: Here\nother: *m\n',
         { metadata: { location: 'There' } },
-        { metadata: { location: 'There' }, other: { location: 'Here' } },
+        'metadata:\n  location: There\nother:\n  location: Here\n',
       ],
     ])(
       'when %s, should change only what was edited',
@@ -271,41 +272,49 @@ describe('mock-data-file', () => {
 
         writeMockDataOverrides(mockDataPath, update)
 
-        expect(YAML.parse(fs.readFileSync(mockDataPath, 'utf8'))).toEqual(
-          expected,
-        )
+        expect(fs.readFileSync(mockDataPath, 'utf8')).toBe(expected)
       },
     )
 
     it.each([
       [
-        'a block value holds list-like text',
+        'block value holds list-like text',
         'settings:\n  b: |\n    Items:\n    - one\n  state: Ohio\nmetadata:\n  tags:\n    - lobby\n',
+        'settings:\n  b: |\n    Items:\n    - one\n  state: Texas\nmetadata:\n  tags:\n    - lobby\n',
       ],
       [
-        'it uses 4-space indentation',
+        'file uses 4-space indentation',
         'settings:\n    state: Ohio\nmetadata:\n    tags:\n        - lobby\n',
+        'settings:\n    state: Texas\nmetadata:\n    tags:\n        - lobby\n',
       ],
       [
-        'it has padded flow lists',
+        'file has padded flow lists',
         'settings:\n  state: Ohio\n  list: [ a, b ]\n',
+        'settings:\n  state: Texas\n  list: [ a, b ]\n',
       ],
       [
-        'it uses CRLF line endings',
+        'file uses CRLF line endings',
         'settings:\r\n  state: Ohio\r\n  other: x\r\n',
+        'settings:\r\n  state: Texas\r\n  other: x\r\n',
       ],
-      ['it ends with blank lines', 'settings:\n  state: Ohio\n\n\n'],
-      ['it has no final newline', 'settings:\n  state: Ohio'],
+      [
+        'file ends with blank lines',
+        'settings:\n  state: Ohio\n\n\n',
+        'settings:\n  state: Texas\n\n\n',
+      ],
+      [
+        'file has no final newline',
+        'settings:\n  state: Ohio',
+        'settings:\n  state: Texas',
+      ],
     ])(
-      'when %s, should keep the rest of the file as it was',
-      (_case, source) => {
+      'when %s, should keep rest of file as it was',
+      (_case, source, expected) => {
         fs.writeFileSync(mockDataPath, source)
 
         writeMockDataOverrides(mockDataPath, { settings: { state: 'Texas' } })
 
-        expect(fs.readFileSync(mockDataPath, 'utf8')).toBe(
-          source.replace('state: Ohio', 'state: Texas'),
-        )
+        expect(fs.readFileSync(mockDataPath, 'utf8')).toBe(expected)
       },
     )
 
@@ -314,9 +323,9 @@ describe('mock-data-file', () => {
 
       writeMockDataOverrides(mockDataPath, { settings: { state: 'a\n\n' } })
 
-      expect(
-        YAML.parse(fs.readFileSync(mockDataPath, 'utf8')).settings.state,
-      ).toBe('a\n\n')
+      expect(fs.readFileSync(mockDataPath, 'utf8')).toBe(
+        'settings:\n  state: |+\n    a\n\n',
+      )
     })
 
     it.each([
@@ -380,27 +389,27 @@ describe('mock-data-file', () => {
     })
 
     it.each([
-      ['a number', '0123'],
-      ['a boolean', 'true'],
-      ['a null', '~'],
-      ['an empty value', ''],
+      ['number', '0123', "'0123'"],
+      ['boolean', 'true', "'true'"],
+      ['null', '~', "'~'"],
+      ['empty value', '', "''"],
     ])(
-      'when a new value reads as %s, should quote it so it stays a string',
-      (_case, value) => {
+      'when new value reads as %s, should quote it so it stays string',
+      (_case, value, quoted) => {
         fs.writeFileSync(mockDataPath, 'settings:\n  state: Ohio\n')
 
         writeMockDataOverrides(mockDataPath, {
           settings: { state: value, county: value },
         })
 
-        expect(
-          YAML.parse(fs.readFileSync(mockDataPath, 'utf8')).settings,
-        ).toEqual({ state: value, county: value })
+        expect(fs.readFileSync(mockDataPath, 'utf8')).toBe(
+          `settings:\n  state: ${quoted}\n  county: ${quoted}\n`,
+        )
       },
     )
 
     it.each(['%FAKEpass1', '!FAKEpass2'])(
-      'when a value starts like a YAML directive or tag (%s), should save it without logging it',
+      'when value starts like YAML directive or tag (%s), should not log it',
       (value) => {
         const warn = vi
           .spyOn(process, 'emitWarning')
@@ -410,9 +419,20 @@ describe('mock-data-file', () => {
         writeMockDataOverrides(mockDataPath, { settings: { state: value } })
 
         expect(warn).not.toHaveBeenCalled()
-        expect(
-          YAML.parse(fs.readFileSync(mockDataPath, 'utf8')).settings.state,
-        ).toBe(value)
+      },
+    )
+
+    it.each([
+      ['%FAKEpass1', "settings:\n  state: '%FAKEpass1'\n"],
+      ['!FAKEpass2', 'settings:\n  state: "!FAKEpass2"\n'],
+    ])(
+      'when value starts like YAML directive or tag (%s), should quote it',
+      (value, expected) => {
+        fs.writeFileSync(mockDataPath, 'settings:\n  state: Ohio\n')
+
+        writeMockDataOverrides(mockDataPath, { settings: { state: value } })
+
+        expect(fs.readFileSync(mockDataPath, 'utf8')).toBe(expected)
       },
     )
 
@@ -436,35 +456,48 @@ describe('mock-data-file', () => {
       )
     })
 
-    it('when mock-data.yml is not a map, should refuse to overwrite it', () => {
-      fs.writeFileSync(mockDataPath, '- Ohio\n')
+    describe('when mock-data.yml is not map', () => {
+      const update = { settings: { state: 'Ohio' } }
 
-      expect(() =>
-        writeMockDataOverrides(mockDataPath, { settings: { state: 'Ohio' } }),
-      ).toThrow('mock-data.yml must be a map with settings and metadata.')
-      expect(fs.readFileSync(mockDataPath, 'utf8')).toBe('- Ohio\n')
+      beforeEach(() => {
+        fs.writeFileSync(mockDataPath, '- Ohio\n')
+      })
+
+      it('should refuse to save', () => {
+        expect(() => writeMockDataOverrides(mockDataPath, update)).toThrow(
+          new Error('mock-data.yml must be a map with settings and metadata.'),
+        )
+      })
+
+      it('should leave file as it was', () => {
+        expect(() => writeMockDataOverrides(mockDataPath, update)).toThrow()
+
+        expect(fs.readFileSync(mockDataPath, 'utf8')).toBe('- Ohio\n')
+      })
     })
 
-    it('when mock-data.yml is not valid YAML, should not quote the file in the error', () => {
-      fs.writeFileSync(mockDataPath, 'settings:\n  api_key: FAKESECRET: x\n')
+    describe('when mock-data.yml is not valid YAML', () => {
+      const update = { settings: { state: 'Ohio' } }
 
-      expect(() =>
-        writeMockDataOverrides(mockDataPath, { settings: { state: 'Ohio' } }),
-      ).toThrow(
-        new Error(
-          'mock-data.yml is not valid YAML: Nested mappings are not allowed in compact mappings at line 2, column 12.',
-        ),
-      )
-    })
+      beforeEach(() => {
+        fs.writeFileSync(mockDataPath, 'settings:\n  api_key: FAKESECRET: x\n')
+      })
 
-    it('when mock-data.yml is not valid YAML, should refuse to overwrite it', () => {
-      fs.writeFileSync(mockDataPath, 'settings: [unclosed\n')
-      expect(() =>
-        writeMockDataOverrides(mockDataPath, { settings: { state: 'Ohio' } }),
-      ).toThrow('mock-data.yml is not valid YAML')
-      expect(fs.readFileSync(mockDataPath, 'utf8')).toBe(
-        'settings: [unclosed\n',
-      )
+      it('should refuse to save without quoting file in error', () => {
+        expect(() => writeMockDataOverrides(mockDataPath, update)).toThrow(
+          new Error(
+            'mock-data.yml is not valid YAML: Nested mappings are not allowed in compact mappings at line 2, column 12.',
+          ),
+        )
+      })
+
+      it('should leave file as it was', () => {
+        expect(() => writeMockDataOverrides(mockDataPath, update)).toThrow()
+
+        expect(fs.readFileSync(mockDataPath, 'utf8')).toBe(
+          'settings:\n  api_key: FAKESECRET: x\n',
+        )
+      })
     })
   })
 })

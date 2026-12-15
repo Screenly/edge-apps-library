@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, vi } from 'vitest'
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import {
   createMetadataRows,
   createSettingRows,
@@ -79,7 +79,7 @@ describe('settings-form', () => {
   })
 
   describe('createSettingRows', () => {
-    it('when a setting is a select, should render its options', () => {
+    it('when setting is select, should render its options', () => {
       const form = render(createSettingRows([stateField], { state: 'Ohio' }))
       const select = form.querySelector('select')!
 
@@ -87,10 +87,15 @@ describe('settings-form', () => {
         ['all', 'Everywhere'],
         ['Ohio', 'Ohio'],
       ])
-      expect(select.value).toBe('Ohio')
     })
 
-    it('when the current value is not an option, should add and select it', () => {
+    it('when setting is select, should select current value', () => {
+      const form = render(createSettingRows([stateField], { state: 'Ohio' }))
+
+      expect(form.querySelector('select')!.value).toBe('Ohio')
+    })
+
+    it('when current value is not an option, should add it first', () => {
       const form = render(
         createSettingRows([stateField], { state: 'Atlantis' }),
       )
@@ -101,20 +106,38 @@ describe('settings-form', () => {
         'all',
         'Ohio',
       ])
-      expect(select.value).toBe('Atlantis')
     })
 
-    it('when a setting is a boolean, should render a checked switch for TRUE', () => {
+    it('when current value is not an option, should select it', () => {
       const form = render(
-        createSettingRows([field('display_errors', { input: 'boolean' })], {
-          display_errors: 'TRUE',
-        }),
+        createSettingRows([stateField], { state: 'Atlantis' }),
       )
-      const input = form.querySelector('input')!
 
-      expect(input.type).toBe('checkbox')
-      expect(input.getAttribute('role')).toBe('switch')
-      expect(input.checked).toBe(true)
+      expect(form.querySelector('select')!.value).toBe('Atlantis')
+    })
+
+    describe('when setting is boolean', () => {
+      let input: HTMLInputElement
+
+      beforeEach(() => {
+        const form = render(
+          createSettingRows([field('display_errors', { input: 'boolean' })], {
+            display_errors: 'TRUE',
+          }),
+        )
+        input = form.querySelector('input')!
+      })
+
+      it('should render checkbox with switch role', () => {
+        expect({
+          type: input.type,
+          role: input.getAttribute('role'),
+        }).toEqual({ type: 'checkbox', role: 'switch' })
+      })
+
+      it('when value is TRUE, should check it', () => {
+        expect(input.checked).toBe(true)
+      })
     })
 
     it('when CSS can mask text, should mask a secret without a password field', () => {
@@ -126,20 +149,26 @@ describe('settings-form', () => {
       const form = render(createSettingRows([apiKeyField], { api_key: 'abc' }))
       const input = form.querySelector('input')!
 
-      expect([input.type, input.className]).toEqual(['text', 'secret'])
+      expect({ type: input.type, className: input.className }).toEqual({
+        type: 'text',
+        className: 'secret',
+      })
     })
 
-    it('when CSS cannot mask text, should fall back to a password field that saved logins skip', () => {
+    it('when CSS cannot mask text, should fall back to password field', () => {
       vi.stubGlobal('CSS', { supports: () => false })
 
       const form = render(createSettingRows([apiKeyField], { api_key: 'abc' }))
-      const input = form.querySelector('input')!
 
-      expect([input.type, input.className, input.autocomplete]).toEqual([
-        'password',
-        'secret',
-        'new-password',
-      ])
+      expect(form.querySelector('input')!.type).toBe('password')
+    })
+
+    it('when CSS cannot mask text, should keep saved logins out of password field', () => {
+      vi.stubGlobal('CSS', { supports: () => false })
+
+      const form = render(createSettingRows([apiKeyField], { api_key: 'abc' }))
+
+      expect(form.querySelector('input')!.autocomplete).toBe('new-password')
     })
 
     it('when a secret is blank, should not show its default as a placeholder', () => {
@@ -177,11 +206,14 @@ describe('settings-form', () => {
         )
         const input = form.querySelector('input')!
 
-        expect([input.type, input.value]).toEqual(['text', value])
+        expect({ type: input.type, value: input.value }).toEqual({
+          type: 'text',
+          value,
+        })
       },
     )
 
-    it('when a setting is a textarea, should keep its line breaks', () => {
+    it('when setting is textarea, should show its line breaks', () => {
       const csv = 'Name,Age\nJohn,25\nJane,30'
       const form = render(
         createSettingRows([field('content', { input: 'textarea' })], {
@@ -190,6 +222,16 @@ describe('settings-form', () => {
       )
 
       expect(form.querySelector('textarea')!.value).toBe(csv)
+    })
+
+    it('when setting is textarea, should read back its line breaks', () => {
+      const csv = 'Name,Age\nJohn,25\nJane,30'
+      const form = render(
+        createSettingRows([field('content', { input: 'textarea' })], {
+          content: csv,
+        }),
+      )
+
       expect(readSettingValues(form)).toEqual({ content: csv })
     })
 

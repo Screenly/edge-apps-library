@@ -155,32 +155,44 @@ describe('dev-server', () => {
       })
     })
 
-    it.each([
-      ['it is a form post', { 'content-type': 'text/plain' }],
-      ['it has no Origin header', { 'content-type': 'application/json' }],
+    const refusedPosts = [
+      ['is form post', { 'content-type': 'text/plain' }],
+      ['has no Origin header', { 'content-type': 'application/json' }],
       [
-        'it comes from another origin',
+        'comes from another origin',
         { 'content-type': 'application/json', origin: 'https://example.com' },
       ],
-    ])(
-      'when a POST %s, should refuse it with a 403',
+    ] as const
+
+    function postFrom(headers: Record<string, string>) {
+      const { res, done } = response()
+      handleConfigRequest(
+        request(
+          'POST',
+          JSON.stringify({ settings: { state: 'Ohio' } }),
+          headers,
+        ),
+        res,
+        context,
+      )
+      return done
+    }
+
+    it.each(refusedPosts)(
+      'when POST %s, should refuse it with 403',
       async (_case, headers) => {
-        const { res, done } = response()
-
-        handleConfigRequest(
-          request(
-            'POST',
-            JSON.stringify({ settings: { state: 'Ohio' } }),
-            headers,
-          ),
-          res,
-          context,
-        )
-
-        expect(await done).toEqual({
+        expect(await postFrom(headers)).toEqual({
           status: 403,
           body: { error: 'Send JSON from the dev server origin.' },
         })
+      },
+    )
+
+    it.each(refusedPosts)(
+      'when POST %s, should not write mock-data.yml',
+      async (_case, headers) => {
+        await postFrom(headers)
+
         expect(fs.existsSync(path.join(rootDir, 'mock-data.yml'))).toBe(false)
       },
     )
@@ -330,7 +342,7 @@ mountDevServerTools()
       vi.restoreAllMocks()
     })
 
-    it('should only run in the dev server', () => {
+    it('when created, should apply only to dev server', () => {
       expect(screenlyDevServer().apply).toBe('serve')
     })
 
@@ -341,27 +353,44 @@ mountDevServerTools()
         {
           tag: 'script',
           attrs: { type: 'module' },
-          children: devToolsInjectionScript(
-            resolveDevToolsEntry(libraryRoot) as string,
-          ),
+          children: `
+import { mountDevServerTools } from "/@fs${libraryRoot}/src/components/dev-tools/dev-server-entry.ts"
+mountDevServerTools()
+`,
           injectTo: 'body',
         },
       ])
     })
 
-    it('when the dev tools build is missing, should skip the panel and warn only once', () => {
-      const transformIndexHtml = startPlugin(libraryRoot)
-      const entry = resolveDevToolsEntry(libraryRoot)
-      const existsSync = fs.existsSync
-      vi.spyOn(fs, 'existsSync').mockImplementation((file) =>
-        file === entry ? false : existsSync(file),
-      )
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    describe('when dev tools build is missing', () => {
+      let transformIndexHtml: () => unknown[]
+      let warn: ReturnType<typeof vi.spyOn>
 
-      expect([transformIndexHtml(), transformIndexHtml()]).toEqual([[], []])
-      expect(warn.mock.calls).toEqual([
-        ['Edge App dev tools not found; skipping the panel.'],
-      ])
+      beforeEach(() => {
+        transformIndexHtml = startPlugin(libraryRoot)
+        const entry = path.join(
+          libraryRoot,
+          'src/components/dev-tools/dev-server-entry.ts',
+        )
+        const existsSync = fs.existsSync
+        vi.spyOn(fs, 'existsSync').mockImplementation(
+          (file) => file !== entry && existsSync(file),
+        )
+        warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      })
+
+      it('should inject nothing', () => {
+        expect(transformIndexHtml()).toEqual([])
+      })
+
+      it('should warn only once', () => {
+        transformIndexHtml()
+        transformIndexHtml()
+
+        expect(warn.mock.calls).toEqual([
+          ['Edge App dev tools not found; skipping the panel.'],
+        ])
+      })
     })
   })
 })
