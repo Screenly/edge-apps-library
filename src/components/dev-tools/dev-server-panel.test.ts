@@ -173,6 +173,7 @@ describe('dev-server-panel', () => {
     })
 
     afterEach(() => {
+      vi.restoreAllMocks()
       vi.unstubAllGlobals()
       delete window.__screenlyDevServer
       document.body.innerHTML = ''
@@ -411,6 +412,35 @@ describe('dev-server-panel', () => {
         const panel = await saveChangedState()
 
         expect(document.activeElement).toBe(submitButton(panel))
+      })
+
+      describe('when server accepts save', () => {
+        let setTimeoutSpy: ReturnType<typeof vi.spyOn>
+        let panel: DevServerPanel
+
+        beforeEach(async () => {
+          fetchMock.mockImplementation(() => jsonResponse(config))
+          // jsdom can't reload, so keep the fallback reload from running.
+          setTimeoutSpy = vi
+            .spyOn(window, 'setTimeout')
+            .mockImplementation(() => 0)
+          panel = await connectPanel()
+          panel.element.querySelector<HTMLSelectElement>(
+            'select[name="state"]',
+          )!.value = 'Ohio'
+          panel.element.querySelector('form')!.requestSubmit()
+          await vi.waitUntil(() => setTimeoutSpy.mock.calls.length > 0)
+        })
+
+        it('should say it is reloading', () => {
+          expect(panel.element.querySelector('.status')!.textContent).toBe(
+            'Saved to mock-data.yml. Reloading…',
+          )
+        })
+
+        it('should reload after 2 seconds if dev server does not', () => {
+          expect(setTimeoutSpy.mock.calls[0][1]).toBe(2000)
+        })
       })
 
       it('when nothing changed, should say so', async () => {
