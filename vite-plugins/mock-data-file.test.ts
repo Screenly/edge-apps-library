@@ -505,6 +505,26 @@ describe('mock-data-file', () => {
         'settings:\n  a: x\n\n# end\n',
         'settings:\n  a: y\n\n# end\n',
       ],
+      [
+        'in two blocks',
+        'settings:\n  a: x\n# c1\n\n# c2\n',
+        'settings:\n  a: y\n# c1\n\n# c2\n',
+      ],
+      [
+        'with CRLF line endings',
+        'settings:\r\n  a: x\r\n# c1\r\n\r\n# c2\r\n',
+        'settings:\r\n  a: y\r\n# c1\r\n\r\n# c2\r\n',
+      ],
+      [
+        'indented after blank line',
+        'settings:\n  a: x\n\n  # indented\n',
+        'settings:\n  a: y\n\n  # indented\n',
+      ],
+      [
+        'indented without blank line',
+        'settings:\n  a: x\n  # indented\n',
+        'settings:\n  a: y\n  # indented\n',
+      ],
     ])(
       'when file ends with comment %s, should keep its spacing',
       (_case, source, expected) => {
@@ -515,6 +535,19 @@ describe('mock-data-file', () => {
         expect(fs.readFileSync(mockDataPath, 'utf8')).toBe(expected)
       },
     )
+
+    it('when nested section ends with comment after blank line, should keep blank line', () => {
+      fs.writeFileSync(
+        mockDataPath,
+        'settings:\n  a: x\n\n  # about a\nmetadata:\n  location: Here\n',
+      )
+
+      writeMockDataOverrides(mockDataPath, { metadata: { location: 'There' } })
+
+      expect(fs.readFileSync(mockDataPath, 'utf8')).toBe(
+        'settings:\n  a: x\n\n  # about a\nmetadata:\n  location: There\n',
+      )
+    })
 
     it('when file starts with byte order mark, should keep it and indentation', () => {
       fs.writeFileSync(mockDataPath, '\uFEFFsettings:\r\n    a: x\r\n')

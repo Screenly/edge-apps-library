@@ -11,14 +11,38 @@ type Layout = {
   options: YAML.ToStringOptions
   eol: string
   ending: string
-  blankBeforeComment: boolean
+  trailingComments: string
 }
 
-function hasBlankBeforeComment(source: string): boolean {
-  const lines = source.trimEnd().split(/\r?\n/)
-  let index = lines.length - 1
-  while (index > 0 && lines[index].startsWith('#')) index--
-  return lines[index].trim() === ''
+/**
+ * yaml writes a comment that ends the file after one blank line, whatever the
+ * file had, so keep the file's own text after the last value.
+ */
+function trailingComments(doc: YAML.Document, source: string): string {
+  const end = doc.contents?.range?.[1]
+  if (!doc.comment || end === undefined || doc.directives?.docEnd) return ''
+  return source.slice(end).replace(/\r/g, '')
+}
+
+/**
+ * yaml drops the blank lines before a comment that ends a nested map or list,
+ * but writes them back if the comment starts with them.
+ */
+function keepBlankLinesBeforeComments(
+  doc: YAML.Document,
+  source: string,
+): void {
+  const keep = (node: YAML.YAMLMap | YAML.YAMLSeq) => {
+    if (!node.comment || !node.range) return
+    const blankLines = /^(?:\r?\n)*/.exec(
+      source.slice(node.range[1], node.range[2]),
+    )![0]
+    node.comment = blankLines.replace(/\r/g, '') + node.comment
+  }
+  YAML.visit(doc, {
+    Map: (_key, node) => keep(node),
+    Seq: (_key, node) => keep(node),
+  })
 }
 
 function detectLayout(doc: YAML.Document, source: string): Layout {
@@ -53,7 +77,7 @@ function detectLayout(doc: YAML.Document, source: string): Layout {
     },
     eol,
     ending,
-    blankBeforeComment: hasBlankBeforeComment(source),
+    trailingComments: trailingComments(doc, source),
   }
 }
 
@@ -70,15 +94,13 @@ function endsWithBlockValue(doc: YAML.Document): boolean {
 }
 
 function formatDocument(doc: YAML.Document, layout: Layout): string {
-  let text = doc.toString(layout.options)
-  // yaml puts a blank line before a comment that ends the file.
-  if (doc.comment && !layout.blankBeforeComment) {
-    text = text.replace(/\n\n((?:#[^\n]*\n?)+)$/, '\n$1')
-  }
+  if (layout.trailingComments) doc.comment = null
+  const text = doc.toString(layout.options) + layout.trailingComments
+  let ended = text
   if (!endsWithBlockValue(doc)) {
-    text = text.replace(/\n+$/, '') + layout.ending.replace(/\r/g, '')
+    ended = text.replace(/\n+$/, '') + layout.ending.replace(/\r/g, '')
   }
-  return text.split('\n').join(layout.eol)
+  return ended.split('\n').join(layout.eol)
 }
 
 function unanchoredCopy(node: YAML.Node): YAML.Node {
@@ -245,6 +267,7 @@ export function writeMockDataOverrides(
   const doc = parseMockData(source)
   if (doc.errors.length > 0) throw new Error(invalidYamlMessage(doc))
   const layout = detectLayout(doc, source)
+  keepBlankLinesBeforeComments(doc, source)
   if (doc.contents === null) {
     doc.contents = doc.createNode({})
   } else if (!YAML.isMap(doc.contents)) {
