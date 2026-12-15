@@ -257,7 +257,6 @@ function describeField(
   if (typeof helpText === 'string') description = helpText
   let input = 'string'
   if (typeof properties.type === 'string') input = properties.type
-  // A secret stays masked whatever editor help_text asks for.
   if (field.type === 'secret') input = 'secret'
 
   const described: DevServerSettingField = {

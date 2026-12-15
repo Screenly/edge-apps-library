@@ -13,10 +13,6 @@ type Layout = {
   ending: string
 }
 
-/**
- * Read the file's layout from its nodes (indent, list indent, flow padding,
- * line endings, how it ends), so a save rewrites only the values it changes.
- */
 function detectLayout(doc: YAML.Document, source: string): Layout {
   let indent: number | undefined
   let indentSeq: boolean | undefined
@@ -52,7 +48,6 @@ function detectLayout(doc: YAML.Document, source: string): Layout {
   }
 }
 
-/** Whether the file ends with a block value whose trailing lines it keeps. */
 function endsWithBlockValue(doc: YAML.Document): boolean {
   let last: YAML.Scalar | undefined
   YAML.visit(doc, {
@@ -67,7 +62,6 @@ function endsWithBlockValue(doc: YAML.Document): boolean {
 
 function formatDocument(doc: YAML.Document, layout: Layout): string {
   let text = doc.toString(layout.options)
-  // Trailing lines of a final | or > value belong to it; leave them to yaml.
   if (!endsWithBlockValue(doc)) {
     text = text.replace(/\n+$/, '') + layout.ending.replace(/\r/g, '')
   }
@@ -80,10 +74,6 @@ function unanchoredCopy(node: YAML.Node): YAML.Node {
   return copy
 }
 
-/**
- * Before editing an anchored node, give each alias of it a copy of the old
- * value, so the edit changes only the key the user edited.
- */
 function detachAliases(doc: YAML.Document, node: YAML.Node): void {
   const anchor = node.anchor
   if (!anchor) return
@@ -96,11 +86,6 @@ function detachAliases(doc: YAML.Document, node: YAML.Node): void {
   node.anchor = undefined
 }
 
-/**
- * The file is edited with the failsafe schema, where every value is a string,
- * so untouched values are written back exactly as typed (`0123` stays `0123`).
- * A new string that YAML would read as a number, boolean or null is quoted.
- */
 function needsQuotes(value: string): boolean {
   if (value.includes('\n')) return false
   try {
@@ -113,7 +98,6 @@ function needsQuotes(value: string): boolean {
 
 function setStringStyle(node: YAML.Scalar, value: unknown): void {
   if (typeof value !== 'string') return
-  // Only spaces and line breaks: a | or > block would drop the spaces.
   if (value.includes('\n') && value.trim() === '') {
     node.type = 'QUOTE_DOUBLE'
     return
@@ -122,7 +106,6 @@ function setStringStyle(node: YAML.Scalar, value: unknown): void {
   if (!quoted && needsQuotes(value)) node.type = 'QUOTE_SINGLE'
 }
 
-/** Numbers (coordinates) are written as their digits, without quotes. */
 function asText(value: unknown): unknown {
   if (typeof value === 'number') return String(value)
   return value
@@ -139,22 +122,17 @@ function toNode(doc: YAML.Document, value: unknown): YAML.Node {
   return node
 }
 
-/**
- * Update in place to keep the comment on that line. Drop a tag like !!int,
- * or the new string would be written as that type.
- */
 function setScalar(node: YAML.Scalar, value: unknown): void {
-  // A quoted coordinate ('37.3861', as the CLI writes) stays quoted.
   node.value = asText(value)
+  // yaml would write the new string as the type of a tag like !!int.
   if (node.tag !== 'tag:yaml.org,2002:str') node.tag = undefined
-  // A block scalar (| or >) can't hold a one-line value of only spaces, so
-  // let yaml pick the style for any value without a line break.
+  // A | or > block drops a value's spaces: a value without a line break loses
+  // its block style here, and setStringStyle quotes one of only spaces.
   const isBlock = node.type === 'BLOCK_LITERAL' || node.type === 'BLOCK_FOLDED'
   if (isBlock && !String(value).includes('\n')) node.type = undefined
   setStringStyle(node, value)
 }
 
-/** Update a list item by item, keeping its comments and flow or block style. */
 function setSeq(
   doc: YAML.Document,
   node: YAML.YAMLSeq,
@@ -228,7 +206,6 @@ export function writeMockDataOverrides(
   mockDataPath: string,
   update: DevServerConfigUpdate,
 ): void {
-  // Nothing to change: don't create the file or trigger a reload.
   const hasChanges = Object.values(update).some(
     (values) => values && Object.keys(values).length > 0,
   )
@@ -241,7 +218,6 @@ export function writeMockDataOverrides(
   if (doc.errors.length > 0) throw new Error(invalidYamlMessage(doc))
   const layout = detectLayout(doc, source)
   if (doc.contents === null) {
-    // Empty or comments only: add a map and keep the comments.
     doc.contents = doc.createNode({})
   } else if (!YAML.isMap(doc.contents)) {
     throw new Error('mock-data.yml must be a map with settings and metadata.')
