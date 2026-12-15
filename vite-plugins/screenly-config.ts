@@ -8,6 +8,7 @@ import type {
   DevServerSettingOption,
 } from '../src/components/dev-tools/dev-server-config.ts'
 import { yamlErrorReason } from './yaml-error.ts'
+import { readMockData } from './mock-data-file.ts'
 
 type ScreenlyManifestField = {
   type: string
@@ -80,11 +81,6 @@ function resolved(doc: YAML.Document, node: unknown): unknown {
   return YAML.isAlias(node) ? node.resolve(doc) : node
 }
 
-function keepMapValuesAsWritten(doc: YAML.Document, node: unknown): void {
-  if (!YAML.isMap(node)) return
-  for (const item of node.items) keepAsWritten(resolved(doc, item.value))
-}
-
 function keepManifestValuesAsWritten(doc: YAML.Document): void {
   const settings = doc.get('settings', true)
   if (!YAML.isMap(settings)) return
@@ -103,29 +99,11 @@ function keepManifestValuesAsWritten(doc: YAML.Document): void {
   }
 }
 
-function keepMockValuesAsWritten(doc: YAML.Document): void {
-  keepMapValuesAsWritten(doc, resolved(doc, doc.get('settings', true)))
-  const metadata = resolved(doc, doc.get('metadata', true))
-  keepMapValuesAsWritten(doc, metadata)
-  // Tags are strings on a device, so `001` stays '001'. Coordinates stay numbers.
-  if (!YAML.isMap(metadata)) return
-  const tags = resolved(doc, metadata.get('tags', true))
-  if (!YAML.isSeq(tags)) return
-  for (const tag of tags.items) keepAsWritten(resolved(doc, tag))
-}
-
-function parseYaml(
-  source: string,
-  keepValuesAsWritten: (doc: YAML.Document) => void,
-): unknown {
+export function parseManifest(source: string): Record<string, unknown> | null {
   const doc = YAML.parseDocument(source)
   if (doc.errors.length > 0) throw doc.errors[0]
-  keepValuesAsWritten(doc)
-  return doc.toJS()
-}
-
-export function parseManifest(source: string): Record<string, unknown> | null {
-  const manifest = parseYaml(source, keepManifestValuesAsWritten)
+  keepManifestValuesAsWritten(doc)
+  const manifest: unknown = doc.toJS()
   return isPlainObject(manifest) ? manifest : null
 }
 
@@ -177,25 +155,6 @@ export function generateMockData(
   applyMockDataOverrides(path.resolve(rootDir, 'mock-data.yml'), screenlyConfig)
 
   return screenlyConfig
-}
-
-function readMockData(mockDataPath: string): Record<string, unknown> | null {
-  if (!fs.existsSync(mockDataPath)) return null
-
-  let parsedMockData: unknown
-  try {
-    parsedMockData = parseYaml(
-      fs.readFileSync(mockDataPath, 'utf8'),
-      keepMockValuesAsWritten,
-    )
-  } catch (error) {
-    console.warn(
-      `Failed to parse mock-data.yml: ${yamlErrorReason(error)}. Keeping config without mock-data overrides.`,
-    )
-    return null
-  }
-
-  return isPlainObject(parsedMockData) ? parsedMockData : null
 }
 
 export function isCoordinates(value: unknown): value is [number, number] {

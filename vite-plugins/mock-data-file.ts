@@ -195,6 +195,33 @@ function withComments(from: unknown, to: YAML.Node): YAML.Node {
   return to
 }
 
+/**
+ * Parse with the failsafe schema, where every value is a string as typed:
+ * a device passes settings through untouched, so `02134` stays '02134'.
+ */
+function parseMockData(source: string): YAML.Document {
+  return YAML.parseDocument(source, { schema: 'failsafe' })
+}
+
+function invalidYamlMessage(doc: YAML.Document): string {
+  return `mock-data.yml is not valid YAML: ${yamlErrorReason(doc.errors[0])}.`
+}
+
+export function readMockData(
+  mockDataPath: string,
+): Record<string, unknown> | null {
+  if (!fs.existsSync(mockDataPath)) return null
+  const doc = parseMockData(fs.readFileSync(mockDataPath, 'utf8'))
+  if (doc.errors.length > 0) {
+    console.warn(
+      `${invalidYamlMessage(doc)} Keeping config without mock-data overrides.`,
+    )
+    return null
+  }
+  if (!YAML.isMap(doc.contents)) return null
+  return doc.toJS() as Record<string, unknown>
+}
+
 export function writeMockDataOverrides(
   mockDataPath: string,
   update: DevServerConfigUpdate,
@@ -208,13 +235,8 @@ export function writeMockDataOverrides(
   const source = fs.existsSync(mockDataPath)
     ? fs.readFileSync(mockDataPath, 'utf8')
     : ''
-  const parsed = YAML.parseDocument(source, { schema: 'failsafe' })
-  if (parsed.errors.length > 0) {
-    throw new Error(
-      `mock-data.yml is not valid YAML: ${yamlErrorReason(parsed.errors[0])}.`,
-    )
-  }
-  const doc: YAML.Document = parsed
+  const doc = parseMockData(source)
+  if (doc.errors.length > 0) throw new Error(invalidYamlMessage(doc))
   const layout = detectLayout(doc, source)
   if (doc.contents === null) {
     // Empty or comments only: add a map and keep the comments.

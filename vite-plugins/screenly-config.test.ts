@@ -219,7 +219,7 @@ describe('screenly-config', () => {
       ['a trailing zero', '1.10', '1.10'],
       ['a 20-digit id', '12345678901234567890', '12345678901234567890'],
       ['a hex number', '0x1F', '0x1F'],
-      ['a null', '~', ''],
+      ['a tilde', '~', '~'],
     ])(
       'when a mock value has %s, should pass it exactly as typed',
       (_case, typed, expected) => {
@@ -280,7 +280,7 @@ describe('screenly-config', () => {
         'x',
         'true',
         '1.10',
-        '',
+        '~',
       ])
     })
 
@@ -313,7 +313,7 @@ describe('screenly-config', () => {
 
       expect(warn.mock.calls).toEqual([
         [
-          'Failed to parse mock-data.yml: Flow sequence in block collection must be sufficiently indented and end with a ] at line 3, column 3. Keeping config without mock-data overrides.',
+          'mock-data.yml is not valid YAML: Flow sequence in block collection must be sufficiently indented and end with a ] at line 3, column 3. Keeping config without mock-data overrides.',
         ],
       ])
     })
