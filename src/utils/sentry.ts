@@ -2,12 +2,18 @@ import * as Sentry from '@sentry/browser'
 import type { ErrorEvent } from '@sentry/browser'
 import { getHostname } from './metadata.js'
 import { getSetting, getSettings } from './settings.js'
-import { isSensitiveKey } from './redaction.js'
+
+const SENSITIVE_KEY_PATTERNS = ['token', 'secret', 'password', 'credential']
+
+function isSensitiveKey(key: string): boolean {
+  const lowerKey = key.toLowerCase()
+  return SENSITIVE_KEY_PATTERNS.some((pattern) => lowerKey.includes(pattern))
+}
 
 export function scrubSensitiveData(event: ErrorEvent): ErrorEvent | null {
   const settings = getSettings()
   const secrets = Object.keys(settings)
-    .filter((key) => isSensitiveKey(key))
+    .filter(isSensitiveKey)
     .map((key) => settings[key])
     .filter(
       (value): value is string => typeof value === 'string' && value !== '',

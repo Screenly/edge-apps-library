@@ -157,6 +157,34 @@ signalReady()
 
 ### HTTP Requests
 
+- `fetchJson<T>(url, init?)` - Fetch a URL and parse the response body as JSON. Takes the standard `fetch` options except `signal`. Throws a `FetchJsonError` (with the response `status`) if the response is not ok, and rejects if the body is not valid JSON or the request fails.
+- `fetchJsonWithDefault<T>(url, defaultValue, warningMessage)` - Same as `fetchJson`, but logs the error with `console.warn` after `warningMessage` and returns `defaultValue` instead of throwing. A JSON `null` body also returns `defaultValue`.
+
+Both abort the request after 8 seconds, to stay inside the screenshotter's ~10 second network-idle budget.
+
+```typescript
+const settings = await fetchJson<Settings>('https://api.example.com/settings')
+
+const settingsWithDefault = await fetchJsonWithDefault<Settings>(
+  'https://api.example.com/settings',
+  defaultSettings,
+  'Failed to fetch settings:',
+)
+```
+
+## Edge App Cache
+
+- `readEdgeAppCache(namespace, key)` - Read a `localStorage`-backed, namespaced last-known-good value
+- `writeEdgeAppCache(namespace, key, value)` - Write a `localStorage`-backed, namespaced last-known-good value
+
+### Error Reporting (Sentry)
+
+- `setupSentry(app, contexts?)` - Initialize Sentry using the `sentry_dsn` setting; sets the `edge_app` tag, hostname, and any additional contexts. No-ops if `sentry_dsn` is not configured.
+- `scrubSensitiveData(event)` - Sentry `beforeSend` hook that redacts values of settings keys matching `token`, `secret`, `password`, or `credential` with `[REDACTED]`. Drops the event if it cannot be safely serialized.
+- `reportError(error, context?)` - Capture an exception via Sentry with optional extra context.
+
+### HTTP Requests
+
 - `fetchJson<T>(url, options?)` - Fetch a URL and parse the response body as JSON. Throws a `FetchJsonError` (with `status`, `statusText`, `url`, and an optional `body` holding the parsed error payload when the server returned one) if the response is not ok. Throws a `FetchJsonParseError` (with `url` and the raw `body` string) if the response is ok but its body is not valid JSON. An ok response with an empty body resolves to `undefined`.
 - `fetchJsonOrDefault<T>(url, fallback, options?, warningMessage?)` - Same as `fetchJson`, but catches any error, logs it with `console.warn` (using `warningMessage` if provided), and returns `fallback` instead of throwing.
 

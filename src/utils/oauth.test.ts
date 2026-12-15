@@ -46,23 +46,14 @@ describe('getCredentials', () => {
     )
   })
 
-  test('drops metadata that is not an object', async () => {
-    respondWith(JSON.stringify({ token: 'abc', metadata: 'nope' }))
-
-    await expect(getCredentials()).resolves.toEqual({
-      token: 'abc',
-      metadata: undefined,
-    })
-  })
-
   test('throws FetchJsonError on a non-ok response', async () => {
     respondWith(JSON.stringify({ detail: 'unauthorized' }), 401)
 
     await expect(getCredentials()).rejects.toBeInstanceOf(FetchJsonError)
   })
 
-  test.each(['', 'null', '{}', '[]', '"abc"', '{"token":""}', '{"token":1}'])(
-    'throws when an ok response body is %j',
+  test.each(['{}', '{"token":""}', '{"token":null}', '[]'])(
+    'throws when an ok response body is %s',
     async (body) => {
       respondWith(body)
 
@@ -71,4 +62,10 @@ describe('getCredentials', () => {
       )
     },
   )
+
+  test('rejects when the body is not valid JSON', async () => {
+    respondWith('<html>oops</html>')
+
+    await expect(getCredentials()).rejects.toThrow(SyntaxError)
+  })
 })

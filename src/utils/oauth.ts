@@ -36,30 +36,28 @@ export const initTokenRefreshLoop = (onRefresh: () => Promise<void>): void => {
  * @param tokenType The token endpoint type (default: 'access_token')
  * @returns An object containing the token and optional metadata from the OAuth provider
  * @throws {FetchJsonError} If the OAuth service responds with a non-ok status
- * @throws {Error} If the OAuth service responds with an ok body that has no
- *   non-empty string `token`
+ * @throws {Error} If the OAuth service responds without a token
+ * @throws {DOMException} An `AbortError` if the OAuth service takes longer
+ *   than 8 seconds to respond
+ * @throws {SyntaxError} If the response body is not valid JSON
+ * @throws {TypeError} On a network error
  */
 export const getCredentials = async (
   tokenType: string = 'access_token',
 ): Promise<{ token: string; metadata?: Record<string, unknown> }> => {
-  const result = await fetchJson<unknown>(
-    screenly.settings.screenly_oauth_tokens_url + tokenType + '/',
-    {
-      headers: {
-        Accept: 'application/json',
-        Authorization: `Bearer ${screenly.settings.screenly_app_auth_token}`,
-      },
+  const { token, metadata } = await fetchJson<{
+    token: string | null
+    metadata?: Record<string, unknown>
+  }>(screenly.settings.screenly_oauth_tokens_url + tokenType + '/', {
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${screenly.settings.screenly_app_auth_token}`,
     },
-  )
+  })
 
-  const { token, metadata } = isRecord(result) ? result : {}
-  if (typeof token !== 'string' || token === '') {
+  if (!token) {
     throw new Error('OAuth token endpoint returned no token')
   }
 
-  return { token, metadata: isRecord(metadata) ? metadata : undefined }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+  return { token, metadata }
 }

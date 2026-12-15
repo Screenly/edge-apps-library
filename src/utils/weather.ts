@@ -5,7 +5,7 @@
 
 import { getSetting, type MeasurementUnit } from './settings.js'
 import { getMetadata } from './metadata.js'
-import { fetchJsonOrDefault } from './http.js'
+import { fetchJson, fetchJsonWithDefault } from './http.js'
 
 // Import weather icons
 import clearIcon from '../assets/images/icons/clear.svg'
@@ -174,10 +174,9 @@ export function getWeatherIcon(
  * Validate OpenWeatherMap API response
  * Note: `cod` can be number (200) or string ("200") depending on the endpoint
  */
-export function isValidWeatherResponse(data: {
-  cod?: number | string
-  main?: { temp?: number }
-}): boolean {
+export function isValidWeatherResponse<
+  T extends { cod?: number | string; main?: { temp?: number } },
+>(data: T): data is T & { cod: number | string; main: { temp: number } } {
   const temp = data.main?.temp
   return (
     (data.cod === 200 || data.cod === '200') &&
@@ -186,10 +185,6 @@ export function isValidWeatherResponse(data: {
   )
 }
 
-/**
- * Shape of the OpenWeatherMap "current weather" API response, limited to
- * the fields actually read by `fetchCurrentWeatherData`.
- */
 interface OpenWeatherMapCurrentResponse {
   cod?: number | string
   main?: {
@@ -231,26 +226,24 @@ export async function fetchCurrentWeatherData(
       return null
     }
 
-    const data = await fetchJsonOrDefault<OpenWeatherMapCurrentResponse | null>(
+    const data = await fetchJson<OpenWeatherMapCurrentResponse | null>(
       `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lng}&units=${unit}&appid=${apiKey}`,
-      null,
-      {},
-      'Failed to get weather data:',
     )
 
     if (!data || !isValidWeatherResponse(data)) {
       return null
     }
 
-    const main = data.main!
-    const temperature = Math.round(main.temp!)
+    const temperature = Math.round(data.main.temp)
     const tempHigh =
-      typeof main.temp_max === 'number' && Number.isFinite(main.temp_max)
-        ? Math.round(main.temp_max)
+      typeof data.main.temp_max === 'number' &&
+      Number.isFinite(data.main.temp_max)
+        ? Math.round(data.main.temp_max)
         : temperature
     const tempLow =
-      typeof main.temp_min === 'number' && Number.isFinite(main.temp_min)
-        ? Math.round(main.temp_min)
+      typeof data.main.temp_min === 'number' &&
+      Number.isFinite(data.main.temp_min)
+        ? Math.round(data.main.temp_min)
         : temperature
     const weatherId = data.weather?.[0]?.id ?? null
 
@@ -287,10 +280,6 @@ export interface CityInfo {
   countryCode: string
 }
 
-/**
- * Shape of a single entry in the OpenWeatherMap reverse geocoding API
- * response, limited to the fields actually read by `getCityInfo`.
- */
 interface OpenWeatherMapGeoResult {
   name?: string
   country?: string
@@ -306,26 +295,22 @@ export async function getCityInfo(lat: number, lng: number): Promise<CityInfo> {
   const apiKey = getSetting<string>('openweathermap_api_key')
 
   if (apiKey) {
-    const results = await fetchJsonOrDefault<OpenWeatherMapGeoResult[]>(
+    const results = await fetchJsonWithDefault<OpenWeatherMapGeoResult[]>(
       `https://api.openweathermap.org/geo/1.0/reverse?lat=${lat}&lon=${lng}&limit=1&appid=${apiKey}`,
       [],
-      {},
       'Failed to get city info:',
     )
 
-    // A 200 with a non-array body (e.g. JSON `null`) is not replaced by the
-    // `[]` fallback, so guard before indexing.
-    const { name, country } =
-      (Array.isArray(results) ? results[0] : undefined) ?? {}
-    if (name && country) {
+    const result = results[0]
+    if (result && result.name && result.country) {
       return {
-        cityName: `${name}, ${country}`,
-        countryCode: country,
+        cityName: `${result.name}, ${result.country}`,
+        countryCode: result.country,
       }
     }
   }
 
-  // Fallback to location from metadata if no API key, no results, or the request failed
+  // Fallback to location from metadata
   return {
     cityName: getMetadata().location || 'Unknown Location',
     countryCode: '',

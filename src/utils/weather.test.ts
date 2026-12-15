@@ -5,6 +5,7 @@ import {
   getWeatherIconKey,
   getWeatherIconUrl,
   getCityName,
+  fetchCurrentWeatherData,
 } from './weather'
 import { setupScreenlyMock } from '../test/mock'
 
@@ -185,5 +186,106 @@ describe('weather', () => {
         expect(result).toBe('Fallback City')
       },
     )
+  })
+
+  describe('fetchCurrentWeatherData', () => {
+    beforeEach(() => {
+      setupScreenlyMock({}, { openweathermap_api_key: 'test-api-key' })
+    })
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+      vi.restoreAllMocks()
+    })
+
+    test('should return rounded temperatures and the weather description', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(
+          async () =>
+            new Response(
+              JSON.stringify({
+                cod: 200,
+                main: { temp: 20.6, temp_max: 23.4, temp_min: 18.5 },
+                weather: [{ id: 800, description: 'clear sky' }],
+              }),
+              { status: 200 },
+            ),
+        ),
+      )
+
+      const result = await fetchCurrentWeatherData(37.39, -122.08, 'UTC')
+      expect(result).toMatchObject({
+        temperature: 21,
+        tempHigh: 23,
+        tempLow: 19,
+        weatherId: 800,
+        description: 'clear sky',
+        unit: 'metric',
+      })
+    })
+
+    test('should fall back to the temperature when high and low are missing', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(
+          async () =>
+            new Response(
+              JSON.stringify({
+                cod: '200',
+                main: { temp: 10 },
+                weather: [{ id: 500 }],
+              }),
+              { status: 200 },
+            ),
+        ),
+      )
+
+      const result = await fetchCurrentWeatherData(37.39, -122.08, 'UTC')
+      expect(result).toMatchObject({
+        temperature: 10,
+        tempHigh: 10,
+        tempLow: 10,
+      })
+    })
+
+    test('should return null and log once when the API responds with an error', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => new Response('{}', { status: 401 })),
+      )
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+      const result = await fetchCurrentWeatherData(37.39, -122.08, 'UTC')
+      expect(result).toBeNull()
+      expect(warn).toHaveBeenCalledOnce()
+      expect(warn).toHaveBeenCalledWith(
+        'Failed to get weather data:',
+        expect.objectContaining({ status: 401 }),
+      )
+    })
+
+    test.each(['null', '{}', '"str"', '{"cod":200,"main":{}}'])(
+      'should return null when the API returns %s with a 200',
+      async (body) => {
+        vi.stubGlobal(
+          'fetch',
+          vi.fn(async () => new Response(body, { status: 200 })),
+        )
+
+        const result = await fetchCurrentWeatherData(37.39, -122.08, 'UTC')
+        expect(result).toBeNull()
+      },
+    )
+
+    test('should return null without a request when there is no API key', async () => {
+      setupScreenlyMock({}, {})
+      const fetchMock = vi.fn()
+      vi.stubGlobal('fetch', fetchMock)
+
+      const result = await fetchCurrentWeatherData(37.39, -122.08, 'UTC')
+      expect(result).toBeNull()
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
   })
 })
