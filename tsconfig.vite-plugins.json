@@ -8,6 +8,5 @@
     "allowImportingTsExtensions": true,
     "types": ["node"]
   },
-  "include": ["vite-plugins/**/*.ts"],
-  "exclude": ["node_modules", "dist"]
+  "include": ["vite-plugins/**/*.ts"]
 }

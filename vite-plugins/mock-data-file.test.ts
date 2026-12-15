@@ -16,6 +16,7 @@ describe('mock-data-file', () => {
     })
 
     afterEach(() => {
+      vi.restoreAllMocks()
       fs.rmSync(dir, { recursive: true, force: true })
     })
 
@@ -412,7 +413,6 @@ describe('mock-data-file', () => {
         expect(
           YAML.parse(fs.readFileSync(mockDataPath, 'utf8')).settings.state,
         ).toBe(value)
-        warn.mockRestore()
       },
     )
 
