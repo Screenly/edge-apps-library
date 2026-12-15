@@ -313,7 +313,10 @@ export async function getCityInfo(lat: number, lng: number): Promise<CityInfo> {
       'Failed to get city info:',
     )
 
-    const { name, country } = results[0] ?? {}
+    // A 200 with a non-array body (e.g. JSON `null`) is not replaced by the
+    // `[]` fallback, so guard before indexing.
+    const { name, country } =
+      (Array.isArray(results) ? results[0] : undefined) ?? {}
     if (name && country) {
       return {
         cityName: `${name}, ${country}`,

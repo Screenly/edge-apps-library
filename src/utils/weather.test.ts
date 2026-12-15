@@ -167,5 +167,23 @@ describe('weather', () => {
       const result = await getCityName(37.39, -122.0812)
       expect(result).toBe('Fallback City')
     })
+
+    test.each(['null', '{}', '"str"', '123', '[null]'])(
+      'should return metadata location when API returns %s with a 200',
+      async (body) => {
+        setupScreenlyMock(
+          { location: 'Fallback City' },
+          { openweathermap_api_key: 'test-api-key' },
+        )
+
+        vi.stubGlobal(
+          'fetch',
+          vi.fn(async () => new Response(body, { status: 200 })),
+        )
+
+        const result = await getCityName(37.39, -122.0812)
+        expect(result).toBe('Fallback City')
+      },
+    )
   })
 })
