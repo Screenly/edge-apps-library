@@ -301,6 +301,38 @@ describe('screenly-config', () => {
       )
     })
 
+    it('when mock-data.yml is not valid YAML, should warn without quoting the file', () => {
+      writeMockData(rootDir, [
+        'settings:',
+        '  a: [1',
+        '  fake_token: FAKEtoken1',
+      ])
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+      generateMockData(rootDir)
+
+      expect(warn.mock.calls).toEqual([
+        [
+          'Failed to parse mock-data.yml: Flow sequence in block collection must be sufficiently indented and end with a ] at line 3, column 3. Keeping config without mock-data overrides.',
+        ],
+      ])
+    })
+
+    it('when screenly.yml is not valid YAML, should warn without quoting the file', () => {
+      fs.writeFileSync(
+        path.join(rootDir, 'screenly.yml'),
+        'settings:\n  a: [1\n  fake_token: FAKEtoken1\n',
+      )
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+      generateMockData(rootDir)
+
+      expect(warn).toHaveBeenNthCalledWith(
+        1,
+        'Failed to parse screenly.yml: Flow sequence in block collection must be sufficiently indented and end with a ] at line 3, column 3.',
+      )
+    })
+
     it('when tags is an empty list, should pass no tags', () => {
       writeMockData(rootDir, ['metadata:', '  tags: []'])
 

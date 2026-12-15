@@ -1,6 +1,7 @@
 import YAML from 'yaml'
 import fs from 'fs'
 import type { DevServerConfigUpdate } from '../src/components/dev-tools/dev-server-config.ts'
+import { yamlErrorReason } from './yaml-error.ts'
 
 function columnAt(source: string, offset: number): number {
   return offset - (source.lastIndexOf('\n', offset - 1) + 1)
@@ -209,10 +210,8 @@ export function writeMockDataOverrides(
     : ''
   const parsed = YAML.parseDocument(source, { schema: 'failsafe' })
   if (parsed.errors.length > 0) {
-    // Keep the first line only: the rest quotes the file, maybe a secret.
-    const [reason] = parsed.errors[0].message.split('\n')
     throw new Error(
-      `mock-data.yml is not valid YAML: ${reason.replace(/:$/, '.')}`,
+      `mock-data.yml is not valid YAML: ${yamlErrorReason(parsed.errors[0])}.`,
     )
   }
   const doc: YAML.Document = parsed

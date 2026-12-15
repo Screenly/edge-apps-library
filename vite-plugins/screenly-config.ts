@@ -7,6 +7,7 @@ import type {
   DevServerSettingField,
   DevServerSettingOption,
 } from '../src/components/dev-tools/dev-server-config.ts'
+import { yamlErrorReason } from './yaml-error.ts'
 
 type ScreenlyManifestField = {
   type: string
@@ -137,8 +138,7 @@ export function readManifest(rootDir: string): Record<string, unknown> | null {
   try {
     return parseManifest(fs.readFileSync(manifestPath, 'utf8'))
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error'
-    console.warn(`Failed to parse screenly.yml: ${message}.`)
+    console.warn(`Failed to parse screenly.yml: ${yamlErrorReason(error)}.`)
     return null
   }
 }
@@ -189,9 +189,8 @@ function readMockData(mockDataPath: string): Record<string, unknown> | null {
       keepMockValuesAsWritten,
     )
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error'
     console.warn(
-      `Failed to parse mock-data.yml: ${message}. Keeping config without mock-data overrides.`,
+      `Failed to parse mock-data.yml: ${yamlErrorReason(error)}. Keeping config without mock-data overrides.`,
     )
     return null
   }
