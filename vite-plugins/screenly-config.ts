@@ -53,14 +53,13 @@ export function isPlainObject(
 }
 
 /**
- * Screenly passes every setting to the app as a string. YAML turns a blank
- * value (`county:`) into null and `false` into a boolean, so coerce them.
+ * Screenly passes every setting to the app as a string. Scalars are already
+ * strings as typed; a missing value becomes '' and a map or list its JSON.
  */
 export function toSettingString(value: unknown): string {
-  if (value === null || value === undefined) return ''
+  if (value === undefined) return ''
   if (typeof value === 'string') return value
-  if (typeof value === 'object') return JSON.stringify(value)
-  return String(value)
+  return JSON.stringify(value)
 }
 
 /**
@@ -83,19 +82,23 @@ function resolved(doc: YAML.Document, node: unknown): unknown {
 }
 
 function keepManifestValuesAsWritten(doc: YAML.Document): void {
-  const settings = doc.get('settings', true)
+  const settings = resolved(doc, doc.get('settings', true))
   if (!YAML.isMap(settings)) return
-  for (const { value: field } of settings.items) {
+  for (const item of settings.items) {
+    const field = resolved(doc, item.value)
     if (!YAML.isMap(field)) continue
     keepAsWritten(resolved(doc, field.get('default_value', true)))
-    const helpText = field.get('help_text', true)
+    const helpText = resolved(doc, field.get('help_text', true))
     if (!YAML.isMap(helpText)) continue
-    const options = helpText.getIn(['properties', 'options'], true)
+    const properties = resolved(doc, helpText.get('properties', true))
+    if (!YAML.isMap(properties)) continue
+    const options = resolved(doc, properties.get('options', true))
     if (!YAML.isSeq(options)) continue
-    for (const option of options.items) {
+    for (const item of options.items) {
+      const option = resolved(doc, item)
       if (!YAML.isMap(option)) continue
-      keepAsWritten(option.get('label', true))
-      keepAsWritten(option.get('value', true))
+      keepAsWritten(resolved(doc, option.get('label', true)))
+      keepAsWritten(resolved(doc, option.get('value', true)))
     }
   }
 }

@@ -67,17 +67,11 @@ function writeMockData(rootDir: string, lines: string[]) {
 
 describe('screenly-config', () => {
   describe('toSettingString', () => {
-    it.each([null, undefined])(
-      'when value is %s, should return empty string',
-      (value) => {
-        expect(toSettingString(value)).toBe('')
-      },
-    )
-
     it.each([
-      [false, 'false'],
-      [42, '42'],
+      [undefined, ''],
       ['kept', 'kept'],
+      [{ floor: '1' }, '{"floor":"1"}'],
+      [['a', 'b'], '["a","b"]'],
     ])('when value is %j, should return %j', (value, expected) => {
       expect(toSettingString(value)).toBe(expected)
     })
@@ -415,6 +409,34 @@ describe('screenly-config', () => {
         },
         metadata: { ...defaultScreenlyConfig.metadata, location: 'Columbus' },
       })
+    })
+
+    it('when select options are aliases, should pass them exactly as typed', () => {
+      fs.writeFileSync(
+        path.join(rootDir, 'screenly.yml'),
+        [
+          'codes:',
+          '  label: &label 1.10',
+          '  value: &value 007',
+          'settings:',
+          '  postal_code:',
+          '    type: string',
+          '    help_text:',
+          '      properties:',
+          '        type: select',
+          '        options:',
+          '          - label: *label',
+          '            value: *value',
+          '',
+        ].join('\n'),
+      )
+
+      const [field] = buildDevServerConfig(
+        rootDir,
+        defaultScreenlyConfig,
+      ).settings
+
+      expect(field.options).toEqual([{ label: '1.10', value: '007' }])
     })
 
     describe('when manifest values look like numbers', () => {
