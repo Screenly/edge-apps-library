@@ -1,7 +1,7 @@
 import * as Sentry from '@sentry/browser'
 import type { ErrorEvent } from '@sentry/browser'
 import { getHostname } from './metadata.js'
-import { getSetting, getSettings } from './settings.js'
+import { getSetting, getSettings, getSettingWithDefault } from './settings.js'
 
 const SENSITIVE_KEY_PATTERNS = [
   'token',
@@ -59,9 +59,10 @@ export function setupSentry(
     return
   }
   // Manifests describe enable_analytics as the switch for Sentry and Google
-  // Analytics. Only an explicit 'false' turns it off; a missing setting keeps
-  // the old behaviour.
-  if (getSetting<string>('enable_analytics') === 'false') {
+  // Analytics. Only an explicit false (any case, surrounding whitespace
+  // ignored) turns it off; a missing or unparseable value keeps the old
+  // behaviour.
+  if (!getSettingWithDefault<boolean>('enable_analytics', true)) {
     return
   }
 

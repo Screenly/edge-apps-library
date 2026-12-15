@@ -102,16 +102,32 @@ describe('setupSentry with enable_analytics', () => {
     vi.clearAllMocks()
   })
 
-  test('when enable_analytics is false, should not initialize sentry', () => {
-    setupScreenlyMock({}, { sentry_dsn: DSN, enable_analytics: 'false' })
+  test.each(['false', 'False', 'FALSE', ' false', 'false ', '\tFalse\n'])(
+    'when enable_analytics is %j, should not initialize sentry',
+    (value) => {
+      setupScreenlyMock({}, { sentry_dsn: DSN, enable_analytics: value })
 
-    setupSentry('powerbi')
+      setupSentry('powerbi')
 
-    expect(Sentry.init).not.toHaveBeenCalled()
-  })
+      expect(Sentry.init).not.toHaveBeenCalled()
+    },
+  )
 
-  test('when enable_analytics is true, should initialize sentry', () => {
-    setupScreenlyMock({}, { sentry_dsn: DSN, enable_analytics: 'true' })
+  test.each(['true', 'TRUE', ' True ', '', 'no', '0'])(
+    'when enable_analytics is %j, should initialize sentry',
+    (value) => {
+      setupScreenlyMock({}, { sentry_dsn: DSN, enable_analytics: value })
+
+      setupSentry('powerbi')
+
+      expect(Sentry.init).toHaveBeenCalledWith(
+        expect.objectContaining({ dsn: DSN }),
+      )
+    },
+  )
+
+  test('when enable_analytics is not set, should initialize sentry', () => {
+    setupScreenlyMock({}, { sentry_dsn: DSN })
 
     setupSentry('powerbi')
 
