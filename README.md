@@ -115,7 +115,7 @@ signalReady()
 - `getSetting<T>(key)` - Get specific setting with type safety
 - `getSettingWithDefault<T>(key, default)` - Get setting with fallback
 - `signalReady()` - Signal app is ready for display
-- `signalAbort()` - Ask the player to skip the app; returns `false` on players without support (before ScreenlyOS 26.9) and in browsers
+- `signalAbort()` - Ask the player to skip the app; returns `false` where `screenly.signalAbort` isn't available: players before ScreenlyOS 26.9, or a page opened without the player or the dev server
 
 ### Metadata
 
