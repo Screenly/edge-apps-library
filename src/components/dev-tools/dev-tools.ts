@@ -196,9 +196,9 @@ export class EdgeAppDevToolsElement extends HTMLElement {
     )
 
     const stored = readSession(COLLAPSED_STORAGE_KEY)
-    this.setCollapsed(
-      stored === null ? this.collapsedByDefault : stored === 'true',
-    )
+    let collapsed = this.collapsedByDefault
+    if (stored !== null) collapsed = stored === 'true'
+    this.setCollapsed(collapsed)
     this.show()
     this.updateInfo()
   }
@@ -206,10 +206,9 @@ export class EdgeAppDevToolsElement extends HTMLElement {
   private setCollapsed(collapsed: boolean) {
     this.body.hidden = collapsed
     this.collapseButton.setAttribute('aria-expanded', String(!collapsed))
-    this.collapseButton.setAttribute(
-      'aria-label',
-      collapsed ? 'Expand dev tools' : 'Collapse dev tools',
-    )
+    let label = 'Collapse dev tools'
+    if (collapsed) label = 'Expand dev tools'
+    this.collapseButton.setAttribute('aria-label', label)
   }
 
   private setUpDevServer() {

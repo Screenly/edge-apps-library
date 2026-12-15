@@ -176,12 +176,15 @@ export function isTagList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((tag) => typeof tag === 'string')
 }
 
+function toNumber(part: unknown): unknown {
+  if (typeof part !== 'string' || part.trim() === '') return part
+  return Number(part)
+}
+
 // The CLI writes coordinates as quoted strings; a device gives numbers.
 function toCoordinates(value: unknown): [number, number] | undefined {
   if (!Array.isArray(value)) return undefined
-  const numbers = value.map((part) =>
-    typeof part === 'string' && part.trim() !== '' ? Number(part) : part,
-  )
+  const numbers = value.map(toNumber)
   if (!isCoordinates(numbers)) return undefined
   return numbers
 }
@@ -262,15 +265,20 @@ function describeField(
   if (typeof properties.type === 'string') input = properties.type
   if (field.type === 'secret') input = 'secret'
 
+  let title = key
+  if (typeof field.title === 'string') title = field.title
+  let summary = ''
+  if (typeof description === 'string') summary = description.trim()
+
   const described: DevServerSettingField = {
     key,
-    title: typeof field.title === 'string' ? field.title : key,
+    title,
     type: field.type,
     input,
     default_value: toSettingString(field.default_value),
     optional: field.optional === true,
     is_global: field.is_global === true,
-    help_text: typeof description === 'string' ? description.trim() : '',
+    help_text: summary,
     advanced: properties.advanced === true,
   }
   const options = describeOptions(properties.options)

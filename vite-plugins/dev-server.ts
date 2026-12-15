@@ -50,8 +50,8 @@ async function handleConfigWrite(
       sendJson(res, 413, { error: error.message })
       return
     }
-    const message =
-      error instanceof SyntaxError ? 'Body is not valid JSON.' : String(error)
+    let message = String(error)
+    if (error instanceof SyntaxError) message = 'Body is not valid JSON.'
     sendJson(res, 400, { error: message })
     return
   }

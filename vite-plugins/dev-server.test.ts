@@ -34,8 +34,9 @@ function request(
   body?: string,
   headers: Record<string, string> = {},
 ): IncomingMessage {
-  const req = Readable.from(body ? [Buffer.from(body)] : []) as Readable &
-    Partial<IncomingMessage>
+  const chunks: Buffer[] = []
+  if (body) chunks.push(Buffer.from(body))
+  const req = Readable.from(chunks) as Readable & Partial<IncomingMessage>
   req.method = method
   req.url = '/__screenly/config'
   req.headers = { host: 'localhost:5173', ...headers }

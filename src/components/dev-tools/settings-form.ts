@@ -18,7 +18,8 @@ export function groupSettingFields(fields: DevServerSettingField[]): {
     .sort((a, b) => {
       const orderA = a.field.display_order ?? Number.POSITIVE_INFINITY
       const orderB = b.field.display_order ?? Number.POSITIVE_INFINITY
-      return orderA === orderB ? a.index - b.index : orderA - orderB
+      if (orderA === orderB) return a.index - b.index
+      return orderA - orderB
     })
     .map(({ field }) => field)
 
@@ -174,9 +175,9 @@ export function createSettingRows(
       )
     }
 
-    const row = createElement('div', {
-      className: `field field--${field.input === 'boolean' ? 'switch' : 'stacked'}`,
-    })
+    let layout = 'stacked'
+    if (field.input === 'boolean') layout = 'switch'
+    const row = createElement('div', { className: `field field--${layout}` })
     row.append(label, input)
 
     if (field.help_text) {

@@ -23,7 +23,13 @@ export type SignalTone = 'success' | 'warning' | 'neutral'
 export type SignalStatus = { text: string; tone: SignalTone }
 
 function timing(at: number, calls: number): string {
-  return calls > 1 ? `${at} ms · ${calls} calls` : `${at} ms`
+  if (calls <= 1) return `${at} ms`
+  return `${at} ms · ${calls} calls`
+}
+
+function errorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message
+  return String(error)
 }
 
 export function describeReadySignal(
@@ -151,7 +157,7 @@ export class DevServerPanel {
       this.renderSignals()
       this.renderSettings()
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
+      const message = errorMessage(error)
       const alert = document.createElement('p')
       alert.setAttribute('role', 'alert')
       alert.textContent = `Couldn't load settings: ${message}`
@@ -242,7 +248,7 @@ export class DevServerPanel {
       // Fallback for when the dev server's reload websocket isn't connected
       window.setTimeout(() => window.location.reload(), RELOAD_FALLBACK_MS)
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
+      const message = errorMessage(error)
       status.textContent = `Couldn't save: ${message}`
       status.classList.add('status--error')
       submit.disabled = false
@@ -268,9 +274,8 @@ function changedEntries<T extends object>(
       JSON.stringify(value) !==
       JSON.stringify((before as Record<string, unknown> | undefined)?.[key]),
   )
-  return changed.length > 0
-    ? (Object.fromEntries(changed) as Partial<T>)
-    : undefined
+  if (changed.length === 0) return undefined
+  return Object.fromEntries(changed) as Partial<T>
 }
 
 /**
@@ -293,7 +298,8 @@ function group(title: string, rows: HTMLElement[], open = true) {
   const key = GROUP_STORAGE_KEY + title
   const stored = readSession(key)
   const details = document.createElement('details')
-  details.open = stored === null ? open : stored === 'true'
+  details.open = open
+  if (stored !== null) details.open = stored === 'true'
   details.addEventListener('toggle', () => {
     writeSession(key, String(details.open))
   })
