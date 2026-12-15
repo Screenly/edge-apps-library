@@ -65,6 +65,25 @@ function writeMockData(rootDir: string, lines: string[]) {
   fs.writeFileSync(path.join(rootDir, 'mock-data.yml'), lines.join('\n') + '\n')
 }
 
+const DEFAULT_SETTINGS = {
+  enable_analytics: 'true',
+  tag_manager_id: '',
+  theme: 'light',
+  screenly_color_accent: '#972EFF',
+  screenly_color_light: '#ADAFBE',
+  screenly_color_dark: '#454BD2',
+}
+
+const DEFAULT_METADATA = {
+  coordinates: [37.3861, -122.0839],
+  hostname: 'dev-hostname',
+  screen_name: 'Development Server',
+  hardware: 'x86',
+  location: 'Development Environment',
+  screenly_version: 'development-server',
+  tags: ['Development'],
+}
+
 describe('screenly-config', () => {
   describe('toSettingString', () => {
     it.each([
@@ -184,7 +203,7 @@ describe('screenly-config', () => {
 
     it('when there is no mock-data.yml, should use manifest defaults', () => {
       expect(generateMockData(rootDir).settings).toEqual({
-        ...defaultScreenlyConfig.settings,
+        ...DEFAULT_SETTINGS,
         state: 'all',
         display_errors: 'false',
         county: '',
@@ -392,22 +411,42 @@ describe('screenly-config', () => {
       fs.rmSync(rootDir, { recursive: true, force: true })
     })
 
-    it('when mock-data.yml overrides metadata, should return fields, values and metadata', () => {
-      writeMockData(rootDir, ['metadata:', '  location: Columbus'])
+    describe('when mock-data.yml overrides metadata', () => {
+      let config: ReturnType<typeof buildDevServerConfig>
 
-      const config = buildDevServerConfig(rootDir, generateMockData(rootDir))
+      beforeEach(() => {
+        writeMockData(rootDir, ['metadata:', '  location: Columbus'])
+        config = buildDevServerConfig(rootDir, generateMockData(rootDir))
+      })
 
-      expect(config).toEqual({
-        ready_signal: true,
-        settings: describeManifestSettings(parseManifest(MANIFEST)),
-        values: {
-          ...defaultScreenlyConfig.settings,
+      it('should return ready_signal from manifest', () => {
+        expect(config.ready_signal).toBe(true)
+      })
+
+      it('should return string and secret settings from manifest', () => {
+        expect(config.settings.map((field) => field.key)).toEqual([
+          'state',
+          'display_errors',
+          'county',
+          'api_key',
+        ])
+      })
+
+      it('should return current values', () => {
+        expect(config.values).toEqual({
+          ...DEFAULT_SETTINGS,
           state: 'all',
           display_errors: 'false',
           county: '',
           api_key: '',
-        },
-        metadata: { ...defaultScreenlyConfig.metadata, location: 'Columbus' },
+        })
+      })
+
+      it('should return metadata with override', () => {
+        expect(config.metadata).toEqual({
+          ...DEFAULT_METADATA,
+          location: 'Columbus',
+        })
       })
     })
 

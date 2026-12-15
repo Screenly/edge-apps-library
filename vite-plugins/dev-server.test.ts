@@ -11,7 +11,7 @@ import {
   resolveDevToolsEntry,
   screenlyDevServer,
 } from './dev-server.ts'
-import { defaultScreenlyConfig, generateMockData } from './screenly-config.ts'
+import { generateMockData } from './screenly-config.ts'
 import type {
   DevServerConfig,
   DevServerSettingField,
@@ -71,12 +71,31 @@ const STATE_FIELD: DevServerSettingField = {
   advanced: false,
 }
 
+const DEFAULT_SETTINGS = {
+  enable_analytics: 'true',
+  tag_manager_id: '',
+  theme: 'light',
+  screenly_color_accent: '#972EFF',
+  screenly_color_light: '#ADAFBE',
+  screenly_color_dark: '#454BD2',
+}
+
+const DEFAULT_METADATA = {
+  coordinates: [37.3861, -122.0839],
+  hostname: 'dev-hostname',
+  screen_name: 'Development Server',
+  hardware: 'x86',
+  location: 'Development Environment',
+  screenly_version: 'development-server',
+  tags: ['Development'],
+}
+
 function expectedConfig(values: Record<string, string>): DevServerConfig {
   return {
     ready_signal: false,
     settings: [STATE_FIELD],
-    values: { ...defaultScreenlyConfig.settings, ...values },
-    metadata: defaultScreenlyConfig.metadata,
+    values: { ...DEFAULT_SETTINGS, ...values },
+    metadata: DEFAULT_METADATA,
   }
 }
 
