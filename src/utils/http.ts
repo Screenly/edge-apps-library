@@ -3,40 +3,58 @@
  * Shared helpers for making fetch requests and parsing JSON responses,
  * reducing boilerplate around checking `response.ok` and error handling.
  */
-import { SENSITIVE_KEY_PATTERNS } from './sentry.js'
+import { isSensitiveKey, SENSITIVE_KEY_PATTERNS } from './redaction.js'
 
 /**
  * Query param name patterns treated as sensitive when redacting a URL for
- * logging. Extends the shared `SENSITIVE_KEY_PATTERNS` from `sentry.ts`
- * with a couple of patterns specific to URL query params (e.g. `appid`,
- * `apikey`) without altering `sentry.ts`'s own behaviour.
+ * logging: the shared `SENSITIVE_KEY_PATTERNS` plus patterns specific to
+ * URL query params (e.g. `appid`, `apikey`).
  */
 const URL_SENSITIVE_KEY_PATTERNS = [...SENSITIVE_KEY_PATTERNS, 'key', 'appid']
 
-function isSensitiveQueryKey(key: string): boolean {
-  const lowerKey = key.toLowerCase()
-  return URL_SENSITIVE_KEY_PATTERNS.some((pattern) =>
-    lowerKey.includes(pattern),
-  )
+const REDACTED = '[REDACTED]'
+
+function decodeParamKey(rawKey: string): string {
+  try {
+    return decodeURIComponent(rawKey.replace(/\+/g, ' '))
+  } catch {
+    return rawKey
+  }
+}
+
+/** Redact sensitive values in a `key=value&key=value` string. */
+function redactParams(params: string): string {
+  return params
+    .split('&')
+    .map((part) => {
+      const eq = part.indexOf('=')
+      if (eq === -1) return part
+      const rawKey = part.slice(0, eq)
+      return isSensitiveKey(decodeParamKey(rawKey), URL_SENSITIVE_KEY_PATTERNS)
+        ? `${rawKey}=${REDACTED}`
+        : part
+    })
+    .join('&')
 }
 
 /**
- * Redact the values of any sensitive-looking query params (e.g. `token`,
- * `apikey`, `appid`) from a URL, for safe use in logs. Returns the original
- * string unchanged if it cannot be parsed as a URL.
+ * Redact the values of any sensitive-looking params (e.g. `token`,
+ * `apikey`, `appid`) in a URL's query string and fragment, for safe use in
+ * logs. Works on the raw string, so relative URLs (`/api?token=...`) and
+ * strings `new URL()` cannot parse are redacted too.
  */
 export function redactUrl(url: string): string {
-  try {
-    const parsed = new URL(url)
-    for (const key of [...parsed.searchParams.keys()]) {
-      if (isSensitiveQueryKey(key)) {
-        parsed.searchParams.set(key, '[REDACTED]')
-      }
-    }
-    return parsed.toString()
-  } catch {
-    return url
-  }
+  const hashIndex = url.indexOf('#')
+  const beforeHash = hashIndex === -1 ? url : url.slice(0, hashIndex)
+  const hash =
+    hashIndex === -1 ? '' : `#${redactParams(url.slice(hashIndex + 1))}`
+
+  const queryIndex = beforeHash.indexOf('?')
+  if (queryIndex === -1) return `${beforeHash}${hash}`
+
+  const path = beforeHash.slice(0, queryIndex)
+  const query = redactParams(beforeHash.slice(queryIndex + 1))
+  return `${path}?${query}${hash}`
 }
 
 const MAX_LOGGED_BODY_LENGTH = 200
@@ -229,9 +247,9 @@ export async function fetchJsonOrDefault<T>(
 
 /**
  * Build a safe-to-log representation of an error thrown by `fetchJson`,
- * with the URL's sensitive query params redacted and, for
- * `FetchJsonParseError`, the raw body truncated. Used only for logging;
- * callers still receive the original, unredacted error.
+ * with the URL's sensitive params redacted, the `FetchJsonError` body
+ * omitted and, for `FetchJsonParseError`, the raw body truncated. Used
+ * only for logging; callers still receive the original, unredacted error.
  */
 function toLoggableError(error: unknown): unknown {
   if (error instanceof FetchJsonParseError) {
@@ -250,7 +268,9 @@ function toLoggableError(error: unknown): unknown {
       error.status,
       error.statusText,
       redactedUrl,
-      error.body,
+      // The parsed error payload can hold credentials echoed back by the
+      // API, so it is left out of the log. Callers of `fetchJson` still
+      // get it on the original error.
     )
   }
 

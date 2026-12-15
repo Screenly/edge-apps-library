@@ -5,6 +5,7 @@ import {
   FetchJsonError,
   FetchJsonParseError,
   DEFAULT_TIMEOUT_MS,
+  redactUrl,
 } from './http'
 
 // eslint-disable-next-line max-lines-per-function
@@ -350,8 +351,42 @@ describe('http utilities', () => {
       const loggedError = warnSpy.mock.calls[0]?.[1] as FetchJsonError
       expect(loggedError).toBeInstanceOf(FetchJsonError)
       expect(loggedError.url).not.toContain('super-secret-key')
-      expect(loggedError.url).toContain('appid=%5BREDACTED%5D')
+      expect(loggedError.url).toContain('appid=[REDACTED]')
       expect(loggedError.message).not.toContain('super-secret-key')
+    })
+
+    test('should redact a relative URL before logging', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => new Response('Not Found', { status: 404 })),
+      )
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+      await fetchJsonOrDefault('/api/data?token=super-secret', null)
+
+      const loggedError = warnSpy.mock.calls[0]?.[1] as FetchJsonError
+      expect(loggedError.url).toBe('/api/data?token=[REDACTED]')
+      expect(loggedError.message).not.toContain('super-secret')
+    })
+
+    test('should omit the error body when logging a FetchJsonError', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(
+          async () =>
+            new Response(JSON.stringify({ access_token: 'leaked' }), {
+              status: 400,
+            }),
+        ),
+      )
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+      await fetchJsonOrDefault('https://example.com/oauth', null)
+
+      const loggedError = warnSpy.mock.calls[0]?.[1] as FetchJsonError
+      expect(loggedError).toBeInstanceOf(FetchJsonError)
+      expect(loggedError.status).toBe(400)
+      expect(loggedError.body).toBeUndefined()
     })
 
     test('should truncate a long body when logging a FetchJsonParseError', async () => {
@@ -369,6 +404,30 @@ describe('http utilities', () => {
       expect(loggedError).toBeInstanceOf(FetchJsonParseError)
       expect(loggedError.body.length).toBeLessThan(longBody.length)
       expect(loggedError.body.endsWith('...')).toBe(true)
+    })
+  })
+
+  describe('redactUrl', () => {
+    test.each([
+      [
+        'https://api.example.com/x?lat=1&appid=abc&units=metric',
+        'https://api.example.com/x?lat=1&appid=[REDACTED]&units=metric',
+      ],
+      ['/relative?apiKey=abc', '/relative?apiKey=[REDACTED]'],
+      [
+        'relative/path?Access_Token=abc',
+        'relative/path?Access_Token=[REDACTED]',
+      ],
+      [
+        'https://example.com/cb#access_token=abc&state=1',
+        'https://example.com/cb#access_token=[REDACTED]&state=1',
+      ],
+      ['/x?api%5Fkey=abc', '/x?api%5Fkey=[REDACTED]'],
+      ['/x?bad%E0key=abc', '/x?bad%E0key=[REDACTED]'],
+      ['https://example.com/plain', 'https://example.com/plain'],
+      ['/x?flag&lat=1', '/x?flag&lat=1'],
+    ])('redacts %s', (input, expected) => {
+      expect(redactUrl(input)).toBe(expected)
     })
   })
 })
