@@ -35,6 +35,7 @@ describe('screenly-js', () => {
       vi.restoreAllMocks()
       delete testWindow.__screenlyDevServer
       Reflect.deleteProperty(window, 'screenly')
+      Reflect.deleteProperty(navigator, 'onLine')
     })
 
     describe('signalReadyForRendering', () => {
@@ -213,6 +214,7 @@ describe('screenly-js', () => {
             }).not.toThrow()
           })
 
+          // The message differs between engines, so check only the type.
           it('should reject with TypeError', async () => {
             await expect(window.fetch('http://[')).rejects.toThrow(TypeError)
           })
@@ -227,10 +229,11 @@ describe('screenly-js', () => {
 
       describe('when hanging and request is aborted', () => {
         let request: Promise<Response>
+        let controller: AbortController
 
         beforeEach(() => {
           useNetwork('hang')
-          const controller = new AbortController()
+          controller = new AbortController()
           request = window.fetch('https://api.example.com/data', {
             signal: controller.signal,
           })
@@ -238,7 +241,7 @@ describe('screenly-js', () => {
         })
 
         it('should reject with AbortError', async () => {
-          await expect(request).rejects.toMatchObject({ name: 'AbortError' })
+          await expect(request).rejects.toBe(controller.signal.reason)
         })
 
         it('should not send request', async () => {

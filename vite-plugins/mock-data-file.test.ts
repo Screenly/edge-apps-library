@@ -550,7 +550,11 @@ describe('mock-data-file', () => {
       })
 
       it('should leave file as it was', () => {
-        expect(() => writeMockDataOverrides(mockDataPath, update)).toThrow()
+        try {
+          writeMockDataOverrides(mockDataPath, update)
+        } catch {
+          // Refused, as the test above checks.
+        }
 
         expect(fs.readFileSync(mockDataPath, 'utf8')).toBe('- Ohio\n')
       })
@@ -575,7 +579,11 @@ describe('mock-data-file', () => {
       })
 
       it('should leave file as it was', () => {
-        expect(() => writeMockDataOverrides(mockDataPath, update)).toThrow()
+        try {
+          writeMockDataOverrides(mockDataPath, update)
+        } catch {
+          // Refused, as the test above checks.
+        }
 
         expect(fs.readFileSync(mockDataPath, 'utf8')).toBe(
           'settings:\n  api_key: |FAKEsecret1\n    x\n',
