@@ -4,7 +4,7 @@
  */
 import './dev-tools.js'
 import type { EdgeAppDevToolsElement } from './dev-tools.js'
-import { DevServerPanel } from './dev-server-panel.js'
+import { currentNetwork, DevServerPanel } from './dev-server-panel.js'
 
 export function mountDevServerTools(): EdgeAppDevToolsElement {
   const devTools =
@@ -24,7 +24,7 @@ export function mountDevServerTools(): EdgeAppDevToolsElement {
   devTools.setAttribute('dev-server', '')
 
   // Changing the network mode reloads the page, so it's set once here.
-  const network = window.__screenlyDevServer?.network ?? 'online'
+  const network = currentNetwork()
   let badge: string | null = network
   if (network === 'online') badge = null
   devTools.setBadge(badge)

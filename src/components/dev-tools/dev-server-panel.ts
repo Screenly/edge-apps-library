@@ -51,7 +51,7 @@ export function describeSkipSignal(
   return { text: 'Not called', tone: 'neutral' }
 }
 
-function currentNetwork(): string {
+export function currentNetwork(): string {
   return window.__screenlyDevServer?.network ?? 'online'
 }
 
