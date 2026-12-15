@@ -17,5 +17,5 @@ export function isSensitiveKey(
   patterns: readonly string[] = SENSITIVE_KEY_PATTERNS,
 ): boolean {
   const lowerKey = key.toLowerCase()
-  return patterns.some((pattern) => lowerKey.includes(pattern))
+  return patterns.some((pattern) => lowerKey.includes(pattern.toLowerCase()))
 }
