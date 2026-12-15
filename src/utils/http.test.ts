@@ -233,6 +233,66 @@ describe('http utilities', () => {
       callerController.abort()
       await result
     })
+
+    test('should abort straight away when the caller signal is already aborted', async () => {
+      let fetchSignal: AbortSignal | null | undefined
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (_url: string, init?: RequestInit) => {
+          fetchSignal = init?.signal
+          return new Response('{}', { status: 200 })
+        }),
+      )
+
+      const callerController = new AbortController()
+      callerController.abort()
+
+      await fetchJson('https://example.com/data', {
+        signal: callerController.signal,
+      })
+
+      expect(fetchSignal?.aborted).toBe(true)
+    })
+
+    test('should combine the caller signal and timeout without AbortSignal.any', async () => {
+      vi.stubGlobal('AbortSignal', { ...AbortSignal, any: undefined })
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((_url: string, init?: RequestInit) => {
+          return new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => {
+              reject(new DOMException('Aborted', 'AbortError'))
+            })
+          })
+        }),
+      )
+
+      const callerController = new AbortController()
+      const result = expect(
+        fetchJson('https://example.com/slow', {
+          signal: callerController.signal,
+        }),
+      ).rejects.toThrow('Aborted')
+
+      callerController.abort()
+      await result
+    })
+
+    test('should stop listening to the caller signal once the request settles', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => new Response('{}', { status: 200 })),
+      )
+
+      const callerController = new AbortController()
+      const removeSpy = vi.spyOn(callerController.signal, 'removeEventListener')
+
+      await fetchJson('https://example.com/data', {
+        signal: callerController.signal,
+      })
+
+      expect(removeSpy).toHaveBeenCalledWith('abort', expect.any(Function))
+    })
   })
 
   // eslint-disable-next-line max-lines-per-function

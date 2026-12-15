@@ -149,14 +149,27 @@ export async function fetchJson<T = unknown>(
     ...init
   } = options
   let timeoutId: ReturnType<typeof setTimeout> | undefined
+  let stopForwarding: (() => void) | undefined
   let signal = callerSignal
 
   if (Number.isFinite(timeoutMs) && timeoutMs > 0) {
     const controller = new AbortController()
     timeoutId = setTimeout(() => controller.abort(), timeoutMs)
-    signal = callerSignal
-      ? AbortSignal.any([callerSignal, controller.signal])
-      : controller.signal
+    signal = controller.signal
+
+    // Forward the caller's abort into our controller by hand rather than
+    // with `AbortSignal.any`, which needs Chromium 116+ and may be missing
+    // from the player's browser.
+    if (callerSignal) {
+      const forwardAbort = () => controller.abort(callerSignal.reason)
+      if (callerSignal.aborted) {
+        forwardAbort()
+      } else {
+        callerSignal.addEventListener('abort', forwardAbort, { once: true })
+        stopForwarding = () =>
+          callerSignal.removeEventListener('abort', forwardAbort)
+      }
+    }
   }
 
   try {
@@ -195,6 +208,7 @@ export async function fetchJson<T = unknown>(
     }
   } finally {
     if (timeoutId !== undefined) clearTimeout(timeoutId)
+    stopForwarding?.()
   }
 }
 
