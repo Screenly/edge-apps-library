@@ -70,6 +70,12 @@ function formatDocument(doc: YAML.Document, layout: Layout): string {
   return text.split('\n').join(layout.eol)
 }
 
+function unanchoredCopy(node: YAML.Node): YAML.Node {
+  const copy = node.clone() as YAML.Node
+  copy.anchor = undefined
+  return copy
+}
+
 /**
  * Before editing an anchored node, give each alias of it a copy of the old
  * value, so the edit changes only the key the user edited.
@@ -80,9 +86,7 @@ function detachAliases(doc: YAML.Document, node: YAML.Node): void {
   YAML.visit(doc, {
     Alias(_key, alias) {
       if (alias.source !== anchor) return undefined
-      const copy = node.clone() as YAML.Node
-      copy.anchor = undefined
-      return copy
+      return unanchoredCopy(node)
     },
   })
   node.anchor = undefined
@@ -163,23 +167,14 @@ function setSeq(
   node.items.splice(values.length)
 }
 
-/**
- * The map to edit for a section. An alias (`settings: *base`) becomes a copy
- * of what it points to, and an anchored section gives its aliases a copy, so
- * an edit changes only this section.
- */
-function editableSection(doc: YAML.Document, section: string): void {
-  let node = doc.get(section, true)
-  if (YAML.isAlias(node)) {
-    const source = node.resolve(doc)
-    node = YAML.isNode(source) ? (source.clone() as YAML.Node) : null
-    if (YAML.isNode(node)) node.anchor = undefined
-    doc.set(section, node)
+function detachSection(doc: YAML.Document, section: string): void {
+  const node = doc.get(section, true)
+  if (!YAML.isAlias(node)) {
+    if (YAML.isNode(node)) detachAliases(doc, node)
+    return
   }
-  if (YAML.isNode(node)) detachAliases(doc, node)
-  if (!YAML.isMap(node)) {
-    doc.set(section, withComments(node, doc.createNode({}) as YAML.Node))
-  }
+  const source = node.resolve(doc)
+  if (YAML.isNode(source)) doc.set(section, unanchoredCopy(source))
 }
 
 /**
@@ -247,7 +242,11 @@ export function writeMockDataOverrides(
 
   for (const [section, values] of Object.entries(update)) {
     if (!values) continue
-    editableSection(doc, section)
+    detachSection(doc, section)
+    const node = doc.get(section, true)
+    if (!YAML.isMap(node)) {
+      doc.set(section, withComments(node, doc.createNode({}) as YAML.Node))
+    }
     for (const [key, value] of Object.entries(values)) {
       const existing = doc.getIn([section, key], true)
       if (YAML.isNode(existing)) detachAliases(doc, existing)
