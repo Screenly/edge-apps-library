@@ -11,6 +11,14 @@ type Layout = {
   options: YAML.ToStringOptions
   eol: string
   ending: string
+  blankBeforeComment: boolean
+}
+
+function hasBlankBeforeComment(source: string): boolean {
+  const lines = source.trimEnd().split(/\r?\n/)
+  let index = lines.length - 1
+  while (index > 0 && lines[index].startsWith('#')) index--
+  return lines[index].trim() === ''
 }
 
 function detectLayout(doc: YAML.Document, source: string): Layout {
@@ -45,6 +53,7 @@ function detectLayout(doc: YAML.Document, source: string): Layout {
     },
     eol,
     ending,
+    blankBeforeComment: hasBlankBeforeComment(source),
   }
 }
 
@@ -62,6 +71,10 @@ function endsWithBlockValue(doc: YAML.Document): boolean {
 
 function formatDocument(doc: YAML.Document, layout: Layout): string {
   let text = doc.toString(layout.options)
+  // yaml puts a blank line before a comment that ends the file.
+  if (doc.comment && !layout.blankBeforeComment) {
+    text = text.replace(/\n\n((?:#[^\n]*\n?)+)$/, '\n$1')
+  }
   if (!endsWithBlockValue(doc)) {
     text = text.replace(/\n+$/, '') + layout.ending.replace(/\r/g, '')
   }
@@ -223,6 +236,12 @@ export function writeMockDataOverrides(
   if (fs.existsSync(mockDataPath)) {
     source = fs.readFileSync(mockDataPath, 'utf8')
   }
+  // The BOM would shift every column on the first line.
+  let bom = ''
+  if (source.startsWith('\uFEFF')) {
+    bom = '\uFEFF'
+    source = source.slice(1)
+  }
   const doc = parseMockData(source)
   if (doc.errors.length > 0) throw new Error(invalidYamlMessage(doc))
   const layout = detectLayout(doc, source)
@@ -252,5 +271,5 @@ export function writeMockDataOverrides(
     }
   }
 
-  fs.writeFileSync(mockDataPath, formatDocument(doc, layout))
+  fs.writeFileSync(mockDataPath, bom + formatDocument(doc, layout))
 }

@@ -489,6 +489,43 @@ describe('mock-data-file', () => {
       )
     })
 
+    it.each([
+      [
+        'without blank line',
+        'settings:\n  a: x\n# end\n',
+        'settings:\n  a: y\n# end\n',
+      ],
+      [
+        'after block value',
+        'settings:\n  a: |\n    hi\n# end\n',
+        'settings:\n  a: y\n# end\n',
+      ],
+      [
+        'after blank line',
+        'settings:\n  a: x\n\n# end\n',
+        'settings:\n  a: y\n\n# end\n',
+      ],
+    ])(
+      'when file ends with comment %s, should keep its spacing',
+      (_case, source, expected) => {
+        fs.writeFileSync(mockDataPath, source)
+
+        writeMockDataOverrides(mockDataPath, { settings: { a: 'y' } })
+
+        expect(fs.readFileSync(mockDataPath, 'utf8')).toBe(expected)
+      },
+    )
+
+    it('when file starts with byte order mark, should keep it and indentation', () => {
+      fs.writeFileSync(mockDataPath, '\uFEFFsettings:\r\n    a: x\r\n')
+
+      writeMockDataOverrides(mockDataPath, { settings: { a: 'z' } })
+
+      expect(fs.readFileSync(mockDataPath, 'utf8')).toBe(
+        '\uFEFFsettings:\r\n    a: z\r\n',
+      )
+    })
+
     it('when mock-data.yml has only comments, should keep them', () => {
       fs.writeFileSync(mockDataPath, '# Local overrides\n')
 
