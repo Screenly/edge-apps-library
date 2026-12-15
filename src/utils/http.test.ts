@@ -21,7 +21,6 @@ const neverRespond = () => {
   )
 }
 
-// eslint-disable-next-line max-lines-per-function
 describe('http utilities', () => {
   afterEach(() => {
     vi.useRealTimers()
@@ -29,7 +28,6 @@ describe('http utilities', () => {
     vi.restoreAllMocks()
   })
 
-  // eslint-disable-next-line max-lines-per-function
   describe('fetchJson', () => {
     test('resolves with the parsed JSON body', async () => {
       respondWith(JSON.stringify({ hello: 'world' }))
