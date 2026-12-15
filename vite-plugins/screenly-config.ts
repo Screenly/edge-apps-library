@@ -131,11 +131,10 @@ function manifestEntries(
 ): [string, ScreenlyManifestField][] {
   const settings = manifest?.settings
   if (!isPlainObject(settings)) return []
-  return (
-    Object.entries(settings) as [string, ScreenlyManifestField | null][]
-  ).filter(
+  return Object.entries(settings).filter(
     (entry): entry is [string, ScreenlyManifestField] =>
-      !!entry[1] && (entry[1].type === 'string' || entry[1].type === 'secret'),
+      isPlainObject(entry[1]) &&
+      (entry[1].type === 'string' || entry[1].type === 'secret'),
   )
 }
 

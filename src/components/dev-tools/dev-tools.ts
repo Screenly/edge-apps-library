@@ -216,7 +216,7 @@ export class EdgeAppDevToolsElement extends HTMLElement {
     this.section?.connect()
   }
 
-  /** Adds the dev server's section. Only the first call has an effect. */
+  /** Only the first call has an effect. */
   public attachSection(section: DevToolsSection) {
     if (this.section) return
     this.section = section
@@ -224,7 +224,7 @@ export class EdgeAppDevToolsElement extends HTMLElement {
     if (this.isConnected && this.hasAttribute('dev-server')) section.connect()
   }
 
-  /** Shows a badge next to the title, or clears it when `text` is null. */
+  /** `null` clears the badge. */
   public setBadge(text: string | null) {
     if (text === null) {
       this.badges.replaceChildren()

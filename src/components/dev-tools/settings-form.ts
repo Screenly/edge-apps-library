@@ -288,7 +288,7 @@ export async function fetchDevServerConfig(): Promise<DevServerConfig> {
 
 export async function saveDevServerConfig(
   update: DevServerConfigUpdate,
-): Promise<DevServerConfig> {
+): Promise<void> {
   const response = await fetch(DEV_SERVER_CONFIG_PATH, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -300,5 +300,4 @@ export async function saveDevServerConfig(
   if (!response.ok) {
     throw new Error(body.error ?? `Dev server returned ${response.status}`)
   }
-  return body as DevServerConfig
 }
