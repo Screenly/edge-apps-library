@@ -156,6 +156,23 @@ signalReady()
 - `scrubSensitiveData(event)` - Sentry `beforeSend` hook that redacts values of settings keys matching `token`, `secret`, `password`, or `credential` with `[REDACTED]`. Drops the event if it cannot be safely serialized.
 - `reportError(error, context?)` - Capture an exception via Sentry with optional extra context.
 
+### HTTP Requests
+
+- `fetchJson<T>(url, init?)` - Fetch a URL and parse the response body as JSON. Takes the standard `fetch` options except `signal`. Throws a `FetchJsonError` (with the response `status`) if the response is not ok, and rejects if the body is not valid JSON or the request fails.
+- `fetchJsonWithDefault<T>(url, defaultValue, warningMessage)` - Same as `fetchJson`, but logs the error with `console.warn` after `warningMessage` and returns `defaultValue` instead of throwing. A JSON `null` body also returns `defaultValue`.
+
+Both abort the request after 8 seconds, to stay inside the screenshotter's ~10 second network-idle budget.
+
+```typescript
+const settings = await fetchJson<Settings>('https://api.example.com/settings')
+
+const settingsWithDefault = await fetchJsonWithDefault<Settings>(
+  'https://api.example.com/settings',
+  defaultSettings,
+  'Failed to fetch settings:',
+)
+```
+
 ## Edge App Cache
 
 When an Edge App fetches data from a backend, a failure shouldn't necessarily
