@@ -5,6 +5,7 @@
 
 import { getSetting, type MeasurementUnit } from './settings.js'
 import { getMetadata } from './metadata.js'
+import { fetchJson, fetchJsonWithDefault } from './http.js'
 
 // Import weather icons
 import clearIcon from '../assets/images/icons/clear.svg'
@@ -173,16 +174,25 @@ export function getWeatherIcon(
  * Validate OpenWeatherMap API response
  * Note: `cod` can be number (200) or string ("200") depending on the endpoint
  */
-export function isValidWeatherResponse(data: {
-  cod?: number | string
-  main?: { temp?: number }
-}): boolean {
+export function isValidWeatherResponse<
+  T extends { cod?: number | string; main?: { temp?: number } },
+>(data: T): data is T & { cod: number | string; main: { temp: number } } {
   const temp = data.main?.temp
   return (
     (data.cod === 200 || data.cod === '200') &&
     typeof temp === 'number' &&
     Number.isFinite(temp)
   )
+}
+
+interface OpenWeatherMapCurrentResponse {
+  cod?: number | string
+  main?: {
+    temp?: number
+    temp_max?: number
+    temp_min?: number
+  }
+  weather?: Array<{ id?: number; description?: string }>
 }
 
 export interface CurrentWeatherRawData {
@@ -216,22 +226,11 @@ export async function fetchCurrentWeatherData(
       return null
     }
 
-    const response = await fetch(
+    const data = await fetchJson<OpenWeatherMapCurrentResponse | null>(
       `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lng}&units=${unit}&appid=${apiKey}`,
     )
 
-    if (!response.ok) {
-      console.warn(
-        'Failed to get weather data: OpenWeatherMap API responded with',
-        response.status,
-        response.statusText,
-      )
-      return null
-    }
-
-    const data = await response.json()
-
-    if (!isValidWeatherResponse(data)) {
+    if (!data || !isValidWeatherResponse(data)) {
       return null
     }
 
@@ -281,6 +280,11 @@ export interface CityInfo {
   countryCode: string
 }
 
+interface OpenWeatherMapGeoResult {
+  name?: string
+  country?: string
+}
+
 /**
  * Get city information including name and country code from OpenWeatherMap reverse geocoding
  * @param lat - Latitude
@@ -288,45 +292,22 @@ export interface CityInfo {
  * @returns Object containing cityName and countryCode
  */
 export async function getCityInfo(lat: number, lng: number): Promise<CityInfo> {
-  try {
-    const apiKey = getSetting<string>('openweathermap_api_key')
-    if (!apiKey) {
-      // Fallback to location from metadata if no API key
-      return {
-        cityName: getMetadata().location || 'Unknown Location',
-        countryCode: '',
-      }
-    }
+  const apiKey = getSetting<string>('openweathermap_api_key')
 
-    const response = await fetch(
+  if (apiKey) {
+    const results = await fetchJsonWithDefault<OpenWeatherMapGeoResult[]>(
       `https://api.openweathermap.org/geo/1.0/reverse?lat=${lat}&lon=${lng}&limit=1&appid=${apiKey}`,
+      [],
+      'Failed to get city info:',
     )
 
-    if (!response.ok) {
-      console.warn(
-        'Failed to get city info: OpenWeatherMap API responded with',
-        response.status,
-        response.statusText,
-      )
+    const result = results[0]
+    if (result && result.name && result.country) {
       return {
-        cityName: getMetadata().location || 'Unknown Location',
-        countryCode: '',
+        cityName: `${result.name}, ${result.country}`,
+        countryCode: result.country,
       }
     }
-
-    const data = await response.json()
-
-    if (Array.isArray(data) && data.length > 0) {
-      const { name, country } = data[0]
-      if (name && country) {
-        return {
-          cityName: `${name}, ${country}`,
-          countryCode: country,
-        }
-      }
-    }
-  } catch (error) {
-    console.warn('Failed to get city info:', error)
   }
 
   // Fallback to location from metadata
