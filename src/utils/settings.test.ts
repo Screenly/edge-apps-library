@@ -126,6 +126,15 @@ describe('settings utilities', () => {
       expect(getSettingWithDefault('disabled_upper', true)).toBe(false)
     })
 
+    test('should ignore surrounding whitespace in boolean strings', () => {
+      setupScreenlyMock(
+        {},
+        { enabled_padded: ' true ', disabled_padded: ' False\n' },
+      )
+      expect(getSettingWithDefault('enabled_padded', false)).toBe(true)
+      expect(getSettingWithDefault('disabled_padded', true)).toBe(false)
+    })
+
     test('should return default when boolean string cannot be parsed', () => {
       setupScreenlyMock({}, { invalid_bool: 'maybe' })
       expect(getSettingWithDefault('invalid_bool', true)).toBe(true)

@@ -95,3 +95,79 @@ describe('sentry utilities', () => {
     })
   })
 })
+
+describe('setupSentry with enable_analytics', () => {
+  afterEach(() => {
+    resetScreenlyMock()
+    vi.clearAllMocks()
+  })
+
+  test.each(['false', 'False', 'FALSE', ' false', 'false ', '\tFalse\n'])(
+    'when enable_analytics is %j, should not initialize sentry',
+    (value) => {
+      setupScreenlyMock({}, { sentry_dsn: DSN, enable_analytics: value })
+
+      setupSentry('powerbi')
+
+      expect(Sentry.init).not.toHaveBeenCalled()
+    },
+  )
+
+  test.each(['true', 'TRUE', ' True ', '', 'no', '0'])(
+    'when enable_analytics is %j, should initialize sentry',
+    (value) => {
+      setupScreenlyMock({}, { sentry_dsn: DSN, enable_analytics: value })
+
+      setupSentry('powerbi')
+
+      expect(Sentry.init).toHaveBeenCalledWith(
+        expect.objectContaining({ dsn: DSN }),
+      )
+    },
+  )
+
+  test('when enable_analytics is not set, should initialize sentry', () => {
+    setupScreenlyMock({}, { sentry_dsn: DSN })
+
+    setupSentry('powerbi')
+
+    expect(Sentry.init).toHaveBeenCalledWith(
+      expect.objectContaining({ dsn: DSN }),
+    )
+  })
+})
+
+describe('scrubSensitiveData key matching', () => {
+  afterEach(() => {
+    resetScreenlyMock()
+  })
+
+  test('when settings contain api keys, should redact them', () => {
+    setupScreenlyMock(
+      {},
+      {
+        openweathermap_api_key: 'owm-123',
+        googleApiKey: 'gapi-456',
+        access_key: 'acc-789',
+        accessKey: 'acc-camel-1',
+        licenseKey: 'lic-camel-2',
+        keyboard_layout: 'qwerty',
+        monkey: 'banana',
+      },
+    )
+    const event = {
+      message:
+        'failed with owm-123, gapi-456, acc-789, acc-camel-1, lic-camel-2 on qwerty banana',
+    } as SentryEvent
+
+    const scrubbed = JSON.stringify(scrubSensitiveData(event))
+
+    expect(scrubbed).not.toContain('owm-123')
+    expect(scrubbed).not.toContain('gapi-456')
+    expect(scrubbed).not.toContain('acc-789')
+    expect(scrubbed).not.toContain('acc-camel-1')
+    expect(scrubbed).not.toContain('lic-camel-2')
+    expect(scrubbed).toContain('qwerty')
+    expect(scrubbed).toContain('banana')
+  })
+})

@@ -37,7 +37,7 @@ export function getSettingWithDefault<T>(key: string, defaultValue: T): T {
 
   // If the value is a string and the default is a boolean, try to parse it
   if (typeof value === 'string' && typeof defaultValue === 'boolean') {
-    const lowerValue = value.toLowerCase()
+    const lowerValue = value.trim().toLowerCase()
     if (lowerValue === 'true') return true as T
     if (lowerValue === 'false') return false as T
     return defaultValue
